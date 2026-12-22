@@ -1,0 +1,137 @@
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createClient } from './genrank.js';
+import { readAnswer, recalledAcross } from './answer.js';
+import { checkItem } from './check.js';
+import { find } from './find.js';
+import { pairs } from './recalls.js';
+import * as view from './views.js';
+
+const questions = JSON.parse(await readFile(new URL('../data/questions.json', import.meta.url), 'utf8'));
+const SLUG = /^[a-z0-9-]{1,120}$/;
+const FILES = { '/style.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/icon.svg': 'image/svg+xml' };
+const HEADERS = {
+  'Content-Security-Policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'Strict-Transport-Security': 'max-age=31536000',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+
+function baseUrl(req) {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, '');
+  const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '');
+  if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) return '';
+  return `${/^(localhost|127\.)/.test(host) ? 'http' : 'https'}://${host}`;
+}
+
+export function createApp(api = createClient()) {
+  /** 첫 화면과 모델 화면이 함께 보는 질문들. 안 되는 질문은 빼고 센다. */
+  async function watched() {
+    const got = await Promise.allSettled(questions.watch.map((slug) => api.results(slug)));
+    const answers = got.filter((g) => g.status === 'fulfilled').map((g) => readAnswer(g.value.data));
+    const week = answers.map((a) => a.week).sort().at(-1) ?? null;
+    const current = answers.filter((a) => a.week === week);
+    return { recalled: recalledAcross(current), week, asked: current.length, missing: questions.watch.length - current.length };
+  }
+
+  const pages = {
+    async home() {
+      return {
+        title: 'AI가 권한 그 제품, 리콜된 적 있나? | 누가 그래',
+        description: 'AI가 추천한 유모차, 카시트, 보조배터리 모델에 정부 리콜 공지가 있는지 보고, 라벨 번호로 내 물건이 대상인지 확인하세요.',
+        body: view.home({ ...(await watched()), examples: questions.examples }),
+      };
+    },
+    async find(url) {
+      const q = (url.searchParams.get('q') ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (!q) return { redirect: '/' };
+      return {
+        title: `${q} 찾은 결과 | 누가 그래`,
+        description: `${q}에 대한 AI 답과 리콜 공지를 찾은 결과`,
+        noindex: true,
+        body: view.findPage({ q, found: await find(api, q) }),
+      };
+    },
+    async question(slug) {
+      if (!SLUG.test(slug)) return null;
+      const { data, fallback, savedAt } = await api.results(slug);
+      const a = readAnswer(data);
+      const names = a.recalled.map((r) => r.pair.name);
+      return {
+        title: `${a.text} AI 답과 리콜 공지 | 누가 그래`,
+        description: names.length
+          ? `AI ${a.asked}곳의 답에 나온 ${names.join(', ')}에 리콜 공지가 있어요. 내 물건이 대상인지 확인하세요.`
+          : `AI ${a.asked}곳이 먼저 말한 이름과 인용한 글, 리콜 공지를 맞춰 본 결과예요.`,
+        body: view.questionPage({ a, fallback, savedAt }),
+      };
+    },
+    async model(id, url) {
+      const pair = pairs.find((p) => p.id === id);
+      if (!pair) return null;
+      const value = url.searchParams.get('v')?.trim().slice(0, 60) || null;
+      const { recalled, week } = await watched();
+      return {
+        title: `${pair.name} 리콜 대상 확인 | 누가 그래`,
+        description: `${pair.name} 리콜 공지의 대상과 할 일. ${pair.check ? `확인할 것: ${pair.check.label}` : '판매자에게 물어볼 문장도 있어요.'}`,
+        path: `/m/${pair.id}`,
+        body: view.modelPage({ pair, said: recalled.find((r) => r.pair.id === id), week, value, result: checkItem(pair.check, value) }),
+      };
+    },
+    async about() {
+      return { title: '방법과 자료 | 누가 그래', description: 'AI 답과 리콜 공지를 어떻게 맞춰 보는지, 자료를 어디서 언제 가져왔는지 적었어요.', body: view.about() };
+    },
+  };
+
+  const route = (url) => {
+    const [, kind, id, extra] = url.pathname.split('/');
+    if (url.pathname === '/') return pages.home();
+    if (url.pathname === '/find') return pages.find(url);
+    if (url.pathname === '/about') return pages.about();
+    if (kind === 'q' && id && extra === undefined) return pages.question(id);
+    if (kind === 'm' && id && extra === undefined) return pages.model(id, url);
+    return null;
+  };
+
+  function sitemap(base) {
+    const slugs = new Set([...questions.examples.map((e) => e.slug), ...questions.watch]);
+    const paths = ['/', '/about', ...pairs.map((p) => `/m/${p.id}`), ...[...slugs].map((s) => `/q/${s}`)];
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `<url><loc>${base}${p}</loc></url>`).join('\n')}\n</urlset>\n`;
+  }
+
+  return async function handle(req, res) {
+    const send = (status, type, body, extra = {}) => {
+      res.writeHead(status, { ...HEADERS, 'Content-Type': type, ...extra });
+      res.end(req.method === 'HEAD' ? undefined : body);
+    };
+    const base = baseUrl(req);
+    const page = (status, p, extra) => send(status, 'text/html; charset=utf-8', view.layout({ base, path: '/', ...p }), extra);
+    const sorry = (status, heading, text, extra) => page(status, { title: `${heading} | 누가 그래`, description: text, noindex: true, body: view.problem({ heading, text }) }, { 'Cache-Control': 'no-store', ...extra });
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain; charset=utf-8', 'GET만 받아요.', { Allow: 'GET, HEAD' });
+    let url;
+    try { url = new URL(req.url, 'http://local'); } catch { return sorry(400, '주소를 읽지 못했어요', '주소를 다시 확인해 주세요.'); }
+
+    try {
+      if (url.pathname === '/healthz') return send(200, 'text/plain', 'ok', { 'Cache-Control': 'no-store' });
+      if (url.pathname === '/robots.txt') return send(200, 'text/plain; charset=utf-8', `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
+      if (url.pathname === '/sitemap.xml') return send(200, 'application/xml; charset=utf-8', sitemap(base));
+      if (FILES[url.pathname]) return send(200, FILES[url.pathname], await readFile(new URL(`../public${url.pathname}`, import.meta.url)), { 'Cache-Control': 'public, max-age=3600' });
+      const p = await route(url);
+      if (!p) return sorry(404, '없는 화면이에요', '주소가 바뀌었거나 잘못 적혔어요. 물건 이름으로 다시 찾아보세요.');
+      if (p.redirect) return send(303, 'text/plain', '', { Location: p.redirect });
+      return page(200, { path: url.pathname, ...p }, { 'Cache-Control': url.searchParams.has('v') ? 'private, no-store' : 'public, max-age=300' });
+    } catch (err) {
+      if (err.status === 404) return sorry(404, 'GenRank에 없는 질문이에요', '질문이 바뀌었을 수 있어요. 물건 이름으로 다시 찾아보세요.');
+      if (err.status) return sorry(503, '지금은 AI 답을 불러오지 못했어요', '잠시 뒤 다시 열어 주세요. 모델 이름을 알면 아래에서 리콜 공지를 먼저 확인할 수 있어요.', { 'Retry-After': String(err.retryAfter ?? 60) });
+      console.error('page error', url.pathname, err.message);
+      return sorry(500, '화면을 만들지 못했어요', '잠시 뒤 다시 열어 주세요.');
+    }
+  };
+}
+
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+  const port = Number(process.env.PORT) || 3000;
+  const host = process.env.HOST || '0.0.0.0';
+  http.createServer(createApp()).listen(port, host, () => console.log(`http://localhost:${port}`));
+}

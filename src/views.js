@@ -1,0 +1,219 @@
+import { html, safeUrl } from './html.js';
+import { NOTICES_CHECKED_ON, OFFICIAL_SEARCH, notices, pairs } from './recalls.js';
+
+const GENRANK = 'https://www.genrank.com/ko-kr';
+const day = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
+const list = (names) => names.join(', ');
+const out = (url, text) => html`<a href="${safeUrl(url)}" rel="noopener nofollow" target="_blank">${text}<span class="sr"> (새 창)</span></a>`;
+const genrankQuestion = (slug) => `${GENRANK}/q/${encodeURIComponent(slug)}`;
+const RELATION = {
+  same: '',
+  part: '본체가 아니라 부속품이 대상',
+  series: '시리즈 중 일부가 대상',
+};
+
+export function layout({ title, description, path, base, body, noindex = false }) {
+  const url = `${base}${path}`;
+  return html`<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<meta name="description" content="${description}">
+${noindex ? html`<meta name="robots" content="noindex">` : html`<link rel="canonical" href="${url}">`}
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:site_name" content="누가 그래">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:url" content="${url}">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 가기</a>
+<header class="top"><a class="logo" href="/">누가 그래</a><a href="/about">방법과 자료</a></header>
+<main id="main">
+${body}
+</main>
+<footer>
+<p>AI 답과 인용한 글: ${out('https://www.genrank.com/ko-kr', '출처: GenRank.com')}. 리콜 공지: ${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}, ${day(NOTICES_CHECKED_ON)}에 확인.</p>
+<p>공지를 못 찾았다고 해서 안전하다는 뜻은 아니에요. 지금 파는 제품이 대상인지는 판매처에 확인하세요.</p>
+</footer>
+</body>
+</html>`.toString();
+}
+
+const searchForm = (q = '') => html`
+<form class="search" action="/find" method="get" role="search">
+<label for="q">사려는 물건이나 모델 이름</label>
+<div class="row"><input id="q" name="q" value="${q}" maxlength="60" required autocomplete="off" placeholder="예: 유모차, 스토케 요요3" enterkeyhint="search"><button>확인하기</button></div>
+</form>`;
+
+const modelRow = ({ pair, ais, questions }) => html`
+<li class="model">
+<a class="name" href="/m/${pair.id}">${pair.name}</a>
+${RELATION[pair.relation] && html`<span class="tag">${RELATION[pair.relation]}</span>`}
+<p>이 이름을 말한 AI: ${list(ais)}${questions && html`<br><span class="fine">질문: ${questions[0].text}${questions.length > 1 && ` 외 ${questions.length - 1}개`}</span>`}</p>
+<p class="fine">${day(pair.notice.announced)} 리콜 공지. ${pair.problem}</p>
+<p><a href="/m/${pair.id}">내 물건이 대상인지 확인</a></p>
+</li>`;
+
+const fallbackNote = (at) => html`<p class="note">지금 GenRank에 연결이 안 돼서 ${day(new Date(at + 9 * 3600e3).toISOString().slice(0, 10))}에 저장해 둔 값을 보여 줘요.</p>`;
+
+export function home({ recalled, examples, week, missing, asked }) {
+  return html`
+<h1>AI가 권한 그 제품,<br>리콜된 적 있나?</h1>
+<p class="lead">AI가 추천한 모델 이름을 정부 리콜 공지와 맞춰 보고, 내 물건이나 사려는 물건이 그 대상인지 라벨 번호로 확인해요.</p>
+${searchForm()}
+<nav class="examples" aria-label="바로 보기">${examples.map((e) => html`<a href="/q/${e.slug}">${e.label}</a>`)}</nav>
+<section aria-labelledby="now">
+<h2 id="now">이번 주 AI가 말한 모델 중 리콜 공지가 있는 것</h2>
+${week && html`<p class="fine">${day(week)} 주에 GenRank가 AI에게 물은 유모차, 카시트, 보조배터리 질문 ${asked}개를 봤어요.</p>`}
+${recalled.length
+    ? html`<ul class="models">${recalled.map(modelRow)}</ul>`
+    : html`<p class="empty">${missing ? '지금은 AI 답을 불러오지 못했어요. 잠시 뒤 새로고침하거나, 위에서 모델 이름으로 먼저 찾아보세요.' : '이번 주에는 공지와 짝이 맞는 모델을 찾지 못했어요.'}</p>`}
+${missing > 0 && recalled.length > 0 && html`<p class="note">질문 ${missing}개는 불러오지 못해 빠졌어요.</p>`}
+</section>`;
+}
+
+const noticeItem = (n) => html`<li>${out(n.url, `${n.brand && !n.item.includes(n.brand) ? `${n.brand} ` : ''}${n.item}`)}<br><span class="fine">${n.model && `모델 ${n.model.slice(0, 80)}, `}${day(n.announced)} 공지</span></li>`;
+
+export function findPage({ q, found }) {
+  const { models, notices: hits, questions, failed } = found;
+  const nothing = !models.length && !hits.length && !questions.length;
+  return html`
+<h1>'${q}' 찾은 결과</h1>
+${searchForm(q)}
+${models.length > 0 && html`<section><h2>리콜 공지가 있는 모델</h2><ul class="models">${models.map((p) => html`
+<li class="model"><a class="name" href="/m/${p.id}">${p.name}</a>${RELATION[p.relation] && html`<span class="tag">${RELATION[p.relation]}</span>`}
+<p class="fine">${day(p.notice.announced)} 리콜 공지. ${p.problem}</p><p><a href="/m/${p.id}">내 물건이 대상인지 확인</a></p></li>`)}</ul></section>`}
+${questions.length > 0 && html`<section><h2>AI에게 물어본 질문</h2><p class="fine">고르면 AI가 답에서 말한 모델과 리콜 공지를 맞춰 보여 줘요.</p><ul class="links">${questions.map((x) => html`<li><a href="/q/${x.slug}">${x.text}</a></li>`)}</ul></section>`}
+${hits.length > 0 && html`<section><h2>이 말이 든 리콜 공지 ${hits.length}건</h2><ul class="notices">${hits.slice(0, 10).map(noticeItem)}</ul>${hits.length > 10 && html`<p class="fine">10건만 보여 줘요. 전체는 ${out(OFFICIAL_SEARCH, '공식 검색')}에서 볼 수 있어요.</p>`}</section>`}
+${failed && html`<p class="note">지금 GenRank에 연결이 안 돼 AI 질문은 찾지 못했어요. 잠시 뒤 다시 해 보세요.</p>`}
+${nothing && !failed && html`<div class="empty"><p>맞는 질문도, 모아 둔 공지도 찾지 못했어요. 공지가 없다는 뜻은 아니에요.</p><p>'유모차'처럼 물건 종류만 적어 보거나 ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 모델 이름으로 찾아보세요.</p></div>`}`;
+}
+
+const STATUS = {
+  seller: '파는 곳이나 만든 회사의 글',
+  commission: '수수료를 받는다고 적은 글',
+  checked_none: '수수료 안내를 찾지 못한 글',
+  not_checked: '아직 확인하지 않은 글',
+};
+
+const sourceItem = (s) => html`<li>${out(s.url, s.title)}<br><span class="fine">${s.domain}, ${STATUS[s.status]}${s.quote && html`: “${s.quote}”`}</span></li>`;
+
+function aiBlock(a) {
+  if (!a.answered) return html`<li><h3>${a.ai}</h3><p class="fine">이번 주에는 답을 받지 못했어요.</p></li>`;
+  const parts = [['seller', a.seller], ['commission', a.commission], ['checked_none', a.checkedNone], ['not_checked', a.notChecked]].filter(([, n]) => n);
+  return html`<li><h3>${a.ai}</h3>
+<p>${a.first.length ? html`먼저 말한 이름: ${a.first.map((f, i) => html`${i > 0 && ', '}${out(`${GENRANK}/e/${encodeURIComponent(f.slug)}`, f.name)}`)}` : '모델 이름으로만 답했어요.'}</p>
+${a.seen ? html`<details><summary>인용한 글 ${a.seen}개</summary><p class="fine">${parts.map(([k, n]) => `${STATUS[k]} ${n}개`).join(', ')}</p><ul class="sources">${a.sources.map(sourceItem)}</ul></details>` : html`<p class="fine">인용한 글이 없어요.</p>`}</li>`;
+}
+
+export function questionPage({ a, fallback, savedAt }) {
+  return html`
+<p class="crumb"><a href="/">처음</a></p>
+<h1>${a.text}</h1>
+<p class="fine">AI ${a.asked}곳에 ${day(a.week)} 주에 물은 답이에요. ${out(genrankQuestion(a.slug), '출처: GenRank.com에서 이 질문 보기')}</p>
+${fallback && fallbackNote(savedAt)}
+${!a.active && html`<p class="note">GenRank가 더는 묻지 않는 질문이라 마지막으로 잰 답이에요.</p>`}
+<section>
+<h2>답에 나온 모델 중 리콜 공지가 있는 것</h2>
+${a.recalled.length ? html`<ul class="models">${a.recalled.map(modelRow)}</ul>`
+    : a.kinds.length ? html`<p class="empty">답에 나온 모델과 짝이 맞는 공지를 찾지 못했어요. ${a.kinds.join(', ')} 공지만 견줬고, 못 찾았다고 안전하다는 뜻은 아니에요.</p>`
+      : html`<p class="empty">이 물건 종류는 아직 공지를 모으지 않았어요. 살 모델을 정했다면 ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 이름으로 찾아보세요.</p>`}
+${a.similar.length > 0 && html`<h3>이름이 비슷하지만 다른 모델</h3><ul class="plain">${a.similar.map((s) => html`<li><b>${s.name}</b> (${list(s.ais)}). 리콜 공지는 <a href="/m/${s.pair.id}">${s.pair.name}</a>에 대한 것이고, 공지에 이 이름은 없어요.</li>`)}</ul>`}
+${a.otherNotices.length > 0 && html`<details><summary>답에 나온 브랜드의 다른 모델 공지</summary><p class="fine">AI가 권한 모델은 아니에요. 중고로 살 때 모델 이름을 견줘 보세요.</p>${a.otherNotices.map((o) => html`<h3>${o.brand}</h3><ul class="notices">${o.list.map(noticeItem)}</ul>`)}</details>`}
+</section>
+<section>
+<h2>AI마다 먼저 말한 이름과 인용한 글</h2>
+<ul class="ais">${a.ais.map(aiBlock)}</ul>
+${a.shared.length > 0 && html`<h3>두 곳 이상의 AI가 똑같이 인용한 글</h3><ul class="sources">${a.shared.map((s) => html`<li>${out(s.url, s.title)}<br><span class="fine">${list(s.ais)}. ${STATUS[s.status]}</span></li>`)}</ul>`}
+<p class="fine">인용한 글은 답 전체에 붙은 것이라, 어느 모델의 근거인지는 알 수 없어요.</p>
+</section>`;
+}
+
+const VERDICT = {
+  target: ['공지에 적힌 대상과 맞아요', 'bad'],
+  maybe: ['번호는 공지의 대상과 맞아요', 'bad'],
+  outside: ['공지에 적힌 대상 범위에는 들지 않아요', 'ok'],
+  unreadable: ['적은 값으로는 판단할 수 없어요', 'unsure'],
+};
+
+function verdict(pair, result, value) {
+  if (!result) return '';
+  const [head, tone] = VERDICT[result];
+  const more = {
+    target: pair.todo.replace(/^대상이면 /, ''),
+    maybe: `${pair.check.also ?? ''} ${pair.todo}`,
+    outside: '최종 확인은 판매처나 공지의 문의처에서 하세요. 라벨을 잘못 읽으면 결과가 달라져요.',
+    unreadable: `예시처럼 적어 주세요. 예: ${pair.check.example}`,
+  }[result];
+  return html`<div class="verdict ${tone}" role="status" id="result"><p class="big">${head}</p><p class="fine">적은 값: ${value}</p><p>${more}</p></div>`;
+}
+
+export function modelPage({ pair, said, value, result, week }) {
+  const { notice, check } = pair;
+  return html`
+<p class="crumb"><a href="/">처음</a></p>
+<h1>${pair.name}, 내 것도 리콜 대상일까?</h1>
+<p class="lead">${pair.problem}</p>
+<dl class="facts">
+<div><dt>공지한 날</dt><dd>${day(notice.announced)}</dd></div>
+<div><dt>대상</dt><dd>${pair.target}</dd></div>
+<div><dt>할 일</dt><dd>${pair.todo}</dd></div>
+<div><dt>공지 원문</dt><dd>${out(notice.url, notice.item)}</dd></div>
+</dl>
+<section>
+<h2>내 물건 확인하기</h2>
+${check ? html`<form class="check" action="/m/${pair.id}#result" method="get">
+<label for="v">${check.label}</label>
+<div class="row"><input id="v" name="v" value="${value ?? ''}" maxlength="60" required autocomplete="off" placeholder="예: ${check.example}" ${check.type === 'bought-by' ? html`inputmode="numeric"` : html`autocapitalize="characters"`}><button>대상인지 보기</button></div>
+</form>${verdict(pair, result, value)}` : html`<p>공지에 번호 범위가 적혀 있지 않아 여기서는 가릴 수 없어요. 판매처나 수입사에 물어보세요.</p>`}
+</section>
+<section>
+<h2>판매자에게 물어보기</h2>
+<p class="fine">중고 거래나 매장 문의에 그대로 붙여 넣을 수 있어요.</p>
+<p class="message" id="ask">${pair.ask}</p>
+<button class="copy" data-copy="ask" hidden>문장 복사</button>
+</section>
+<section>
+<h2>이번 주에 이 이름을 말한 AI</h2>
+${said ? html`<ul class="links">${said.questions.map((x) => html`<li><a href="/q/${x.slug}">${x.text}</a><br><span class="fine">${list(x.ais)}. ${out(genrankQuestion(x.slug), '출처: GenRank.com')}</span></li>`)}</ul>
+<p class="fine">${week && `${day(week)} 주에 잰 답이에요. `}AI가 리콜 대상인 물건을 콕 집어 권했다는 뜻은 아니에요. 같은 이름의 모델에 공지가 있다는 뜻이에요.</p>` : html`<p class="empty">이번 주에 본 질문에서는 이 이름을 말한 AI를 찾지 못했어요.</p>`}
+${pair.lookalikes.length > 0 && html`<p class="fine">${pair.lookalikes.map((l) => l.name).join(', ')}는 이름이 비슷하지만 다른 모델이에요.</p>`}
+</section>`;
+}
+
+export function about() {
+  const kinds = [...new Set(notices.map((n) => n.kind))];
+  return html`
+<h1>방법과 자료</h1>
+<h2>무엇을 어떻게 맞춰 보나요</h2>
+<ul class="plain">
+<li>AI 답은 GenRank 공개 API에서 받아요. GenRank는 매주 AI 여섯 곳에 같은 질문을 하고 답과 인용한 글을 공개해요.</li>
+<li>답에 나온 모델 이름을 리콜 공지와 견줘요. 짝 ${pairs.length}개는 공지 원문과 하나씩 대조해 고정한 목록이고, 이름만 비슷한 모델은 따로 적어요.</li>
+<li>라벨 번호 확인은 공지에 적힌 대상 범위를 그대로 계산한 것이에요. 적은 값은 저장하지 않아요.</li>
+<li>화면을 만들 때 AI에게 묻지 않아요. 정해 둔 규칙으로만 계산해요.</li>
+</ul>
+<h2>리콜 공지</h2>
+<p>${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}의 국내 리콜 공지 중 ${kinds.join(', ')} ${notices.length}건을 ${day(NOTICES_CHECKED_ON)}에 모았어요. 다른 물건은 공식 검색에서 찾아보세요.</p>
+<h2>인용한 글의 네 가지 표시</h2>
+<ul class="plain">
+<li><b>${STATUS.seller}</b>: 쇼핑몰이거나 제조사 사이트예요.</li>
+<li><b>${STATUS.commission}</b>: 글 안의 수수료 안내 문장을 찾아 그대로 옮겼어요. 그 글이 틀렸다는 뜻은 아니에요.</li>
+<li><b>${STATUS.checked_none}</b>: 열어 봤지만 안내 문장을 찾지 못했어요. 광고가 아니라는 뜻은 아니에요.</li>
+<li><b>${STATUS.not_checked}</b>: 아직 열어 보지 않았어요.</li>
+</ul>
+<h2>한계</h2>
+<ul class="plain">
+<li>AI 답은 물을 때마다 달라질 수 있어요. 여기 답은 GenRank가 그 주에 잰 것이에요.</li>
+<li>새 공지가 나와도 목록을 다시 모으기 전에는 보이지 않아요.</li>
+<li>공지는 물건 하나하나에 대한 것이고, 브랜드 전체를 평가하지 않아요.</li>
+</ul>`;
+}
+
+export const problem = ({ heading, text }) => html`<h1>${heading}</h1><p class="lead">${text}</p>${searchForm()}<p><a href="/">처음으로</a></p>`;

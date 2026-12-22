@@ -1,0 +1,107 @@
+// AI 답에 나온 모델 이름과 정부 리콜 공지를 잇는다.
+// '같은 모델'은 공지와 하나씩 대조해 data/pairs.json에 고정한 짝으로만 판정한다.
+import { readFileSync } from 'node:fs';
+import { parseCsv } from './csv.js';
+
+const read = (name) => readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8');
+
+export const NOTICES_CHECKED_ON = '2026-12-19';
+export const OFFICIAL_SEARCH = 'https://www.safetykorea.kr/recall/recallBoard';
+
+export const notices = parseCsv(read('recalls.csv'));
+const byNo = new Map(notices.map((n) => [n.no, n]));
+export const pairs = JSON.parse(read('pairs.json')).map((p) => ({ ...p, notice: byNo.get(p.notice) }));
+const brands = JSON.parse(read('brands.json'));
+
+// GenRank 카테고리와, 공지를 모아 둔 물건 종류
+export const KINDS_BY_CATEGORY = {
+  'products-baby-strollers': ['유모차', '카시트'],
+  'products-electronics-power': ['보조배터리'],
+  'products-baby-nursery': ['아기침대'],
+  'products-vehicles-micromobility': ['전동킥보드·전기자전거'],
+};
+
+const NEAR = 60;
+
+/** 링크 주소 속 글자가 모델 이름으로 잡히지 않게 주소를 지운다. */
+export function plainText(text = '') {
+  return text
+    .replace(/\]\((?:[^()\s]|\([^()\s]*\))*\)/g, ']')
+    .replace(/https?:\/\/[^\s)\]]+/g, ' ')
+    .replace(/\*\*/g, '')
+    .replace(/[ \t]+/g, ' ');
+}
+
+const anyOf = (list) => list.join('|');
+
+/** 답 하나에서 짝의 모델 이름을 찾는다. 브랜드가 가까이 있을 때만 센다. */
+export function findPair(text, pair) {
+  const model = new RegExp(`(?<![가-힣A-Za-z])(?:${anyOf(pair.model)})`, 'gi');
+  const brand = new RegExp(anyOf(pair.brand), 'i');
+  let said = false;
+  const similar = new Set();
+  for (const m of text.matchAll(model)) {
+    const end = m.index + m[0].length;
+    const around = text.slice(Math.max(0, m.index - NEAR), end + NEAR);
+    if (!brand.test(around)) continue;
+    const after = text.slice(end, end + 12);
+    const other = pair.lookalikes.find((l) => new RegExp(`^[\\s-]*(?:${l.after})`, 'i').test(after));
+    if (other) similar.add(other.name);
+    else said = true;
+  }
+  return { said, similar: [...similar] };
+}
+
+/** AI별 답 → 짝마다 { pair, saidBy, similarBy } */
+export function matchAnswers(answers) {
+  const texts = answers.map((a) => ({ model_id: a.model_id, text: plainText(a.response_text) }));
+  return pairs
+    .map((pair) => {
+      const saidBy = [], similarBy = [];
+      for (const { model_id, text } of texts) {
+        const hit = findPair(text, pair);
+        if (hit.said) saidBy.push(model_id);
+        for (const name of hit.similar) similarBy.push({ model_id, name });
+      }
+      return { pair, saidBy, similarBy };
+    })
+    .filter((m) => m.saidBy.length || m.similarBy.length)
+    .sort((a, b) => b.saidBy.length - a.saidBy.length || b.pair.notice.announced.localeCompare(a.pair.notice.announced));
+}
+
+/** AI가 말한 브랜드의 다른 모델 공지. 같은 모델로 이은 공지는 뺀다. */
+export function otherNotices(answers, kinds, matched) {
+  if (!kinds.length) return [];
+  const text = answers.map((a) => plainText(a.response_text)).join('\n');
+  const used = new Set(matched.filter((m) => m.saidBy.length).map((m) => m.pair.notice.no));
+  const out = [];
+  for (const [brand, names] of Object.entries(brands)) {
+    const re = new RegExp(anyOf(names), 'i');
+    if (!re.test(text)) continue;
+    const list = notices.filter((n) => kinds.includes(n.kind) && !used.has(n.no) && re.test(`${n.brand} ${n.model} ${n.item}`));
+    if (list.length) out.push({ brand, list });
+  }
+  return out.sort((a, b) => a.brand.localeCompare(b.brand, 'ko'));
+}
+
+const squash = (s) => s.toLowerCase().replace(/[\s·\-_/(),.]/g, '');
+
+/** 입력한 말이 모델 이름이면 그 짝을 돌려준다. */
+export function pairsForQuery(q) {
+  const s = squash(q);
+  if (s.length < 2) return [];
+  return pairs.filter((p) => {
+    const named = findPair(plainText(`${p.brand[0]} ${q}`), p);
+    return named.said || squash(p.name) === s;
+  });
+}
+
+/** 공지 목록에서 입력한 낱말이 모두 든 공지. 판정이 아니라 찾기다. */
+export function searchNotices(q) {
+  const words = q.trim().toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+  if (!words.length) return [];
+  return notices.filter((n) => {
+    const hay = `${n.item} ${n.model} ${n.brand}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
