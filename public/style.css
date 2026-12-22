@@ -1,0 +1,59 @@
+:root { --ink: #1b1b19; --soft: #5d5c57; --line: #dedcd5; --bg: #fff; --field: #fff; --mark: #b3261e; --quiet: #f5f4f0; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --ink: #eeece6; --soft: #aaa79e; --line: #3b3a36; --bg: #171715; --field: #21211e; --mark: #ff8a7d; --quiet: #22221f; } }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.top, main, footer { max-width: 680px; margin: 0 auto; padding: 0 20px; }
+.top { display: flex; justify-content: space-between; align-items: center; min-height: 60px; font-size: 15px; }
+.top a { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); text-decoration: none; }
+.top .logo { color: var(--ink); font-weight: 700; font-size: 17px; }
+main { padding-top: 20px; padding-bottom: 48px; }
+h1 { margin: 0 0 12px; font-size: clamp(27px, 7.4vw, 38px); line-height: 1.28; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { margin: 0 0 8px; font-size: 21px; line-height: 1.4; letter-spacing: -0.01em; }
+h3 { margin: 24px 0 4px; font-size: 17px; }
+main > h2 { margin-top: 36px; }
+section { margin-top: 44px; }
+p { margin: 0 0 8px; }
+a { color: inherit; text-decoration-color: var(--soft); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; border-radius: 4px; }
+.lead { font-size: 18px; color: var(--soft); }
+.fine { font-size: 15px; color: var(--soft); }
+.crumb { font-size: 15px; margin-bottom: 4px; }
+.search, .check { margin: 24px 0 0; }
+label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 15px; }
+.row { display: flex; gap: 8px; }
+input { flex: 1; min-width: 0; height: 52px; padding: 0 14px; font: inherit; color: inherit; background: var(--field); border: 1.5px solid var(--ink); border-radius: 8px; }
+input::placeholder { color: var(--soft); opacity: 1; }
+button { height: 52px; padding: 0 18px; font: inherit; font-weight: 600; white-space: nowrap; color: var(--bg); background: var(--ink); border: 0; border-radius: 8px; cursor: pointer; }
+button.copy { height: 46px; background: none; color: var(--ink); border: 1.5px solid var(--ink); }
+.examples { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 8px; }
+.examples a { display: inline-flex; align-items: center; min-height: 44px; }
+ul { margin: 0; padding: 0; list-style: none; }
+ul.plain { padding-left: 20px; list-style: disc; }
+ul.plain li { margin-bottom: 8px; }
+.models { margin-top: 12px; border-bottom: 1px solid var(--line); }
+.model { padding: 18px 0 10px; border-top: 1px solid var(--line); }
+.model .name { font-size: 20px; font-weight: 700; color: var(--mark); text-decoration: none; margin-right: 8px; }
+.model .name:hover { text-decoration: underline; }
+.model p { margin: 4px 0; }
+.tag { font-size: 14px; color: var(--soft); white-space: nowrap; }
+.links li, .notices li, .sources li { padding: 11px 0; border-bottom: 1px solid var(--line); }
+.ais > li { padding-bottom: 6px; }
+details { margin-top: 12px; }
+summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
+.facts { margin: 24px 0 0; }
+.facts div { padding: 12px 0; border-top: 1px solid var(--line); }
+.facts dt { font-size: 15px; color: var(--soft); }
+.facts dd { margin: 0; }
+.verdict { margin-top: 16px; padding: 16px 18px; background: var(--quiet); border-radius: 8px; scroll-margin-top: 16px; }
+.verdict .big { font-size: 20px; font-weight: 700; }
+.verdict.bad .big { color: var(--mark); }
+.message { padding: 16px 18px; background: var(--quiet); border-radius: 8px; }
+.empty, .note { padding: 14px 16px; background: var(--quiet); border-radius: 8px; }
+.note { font-size: 15px; margin-top: 16px; }
+footer { padding-top: 20px; padding-bottom: 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 12px; top: 12px; padding: 8px 12px; background: var(--bg); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 560px) { .facts div { display: grid; grid-template-columns: 110px 1fr; } }
