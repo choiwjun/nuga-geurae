@@ -1,0 +1,17 @@
+{
+  "name": "nuga-geurae",
+  "version": "0.1.0",
+  "description": "AI가 권한 모델에 정부 리콜 공지가 있는지, 내 물건이 그 대상인지 결제 전에 확인하는 웹 도구",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "build": "node scripts/snapshot.js",
+    "snapshot": "node scripts/snapshot.js",
+    "test": "node --test",
+    "verify:live": "node scripts/verify-live.js"
+  }
+}
