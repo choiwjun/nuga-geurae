@@ -12,6 +12,7 @@
     "build": "node scripts/snapshot.js",
     "snapshot": "node scripts/snapshot.js",
     "test": "node --test",
-    "verify:live": "node scripts/verify-live.js"
+    "verify:live": "node scripts/verify-live.js",
+    "check:data": "node scripts/check-data.js"
   }
 }
