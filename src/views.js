@@ -200,7 +200,7 @@ export function about() {
 <li>화면을 만들 때 AI에게 묻지 않아요. 정해 둔 규칙으로만 계산해요.</li>
 </ul>
 <h2>리콜 공지</h2>
-<p>${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}의 국내 리콜 공지 중 ${kinds.join(', ')} ${notices.length}건을 ${day(NOTICES_CHECKED_ON)}에 모았어요. 다른 물건은 공식 검색에서 찾아보세요.</p>
+<p>${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}의 국내 리콜 공지 중 ${kinds.join(', ')} ${notices.length}건을 ${day(NOTICES_CHECKED_ON)}에 모았어요. 공개된 공지 목록과 상세 화면에서 옮겼고, 원문과 다시 견주는 검사 프로그램을 저장소에 함께 두었어요. 다른 물건은 공식 검색에서 찾아보세요.</p>
 <h2>인용한 글의 네 가지 표시</h2>
 <ul class="plain">
 <li><b>${STATUS.seller}</b>: 쇼핑몰이거나 제조사 사이트예요.</li>
@@ -208,6 +208,7 @@ export function about() {
 <li><b>${STATUS.checked_none}</b>: 열어 봤지만 안내 문장을 찾지 못했어요. 광고가 아니라는 뜻은 아니에요.</li>
 <li><b>${STATUS.not_checked}</b>: 아직 열어 보지 않았어요.</li>
 </ul>
+<p>글은 사이트의 robots.txt가 막지 않은 곳만 열었고, 본문은 저장하지 않았어요. 안내 문장 한 줄과 확인한 날짜만 남겼어요.</p>
 <h2>한계</h2>
 <ul class="plain">
 <li>AI 답은 물을 때마다 달라질 수 있어요. 여기 답은 GenRank가 그 주에 잰 것이에요.</li>
