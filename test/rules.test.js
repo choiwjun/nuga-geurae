@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { checkItem } from '../src/check.js';
 import { findPair, notices, pairs, pairsForQuery, plainText, searchNotices } from '../src/recalls.js';
 import { describeSource, sameUrlKey } from '../src/sources.js';
-import { readAnswer, shortName } from '../src/answer.js';
+import { brandOf, readAnswer, shortName } from '../src/answer.js';
 import { answers } from './fake-genrank.js';
 
 const pair = (id) => pairs.find((p) => p.id === id);
@@ -14,6 +14,7 @@ test('짝마다 공지, 할 일, 판매자에게 물을 말이 있다', () => {
     assert.ok(p.notice?.url.startsWith('https://'), p.id);
     assert.ok(p.target && p.todo && p.ask, p.id);
     assert.match(p.notice.announced, /^\d{4}-\d{2}-\d{2}$/);
+    if (p.earlier) assert.ok(p.earlier.problem && p.earlier.notice.announced < p.notice.announced, p.id);
   }
 });
 
@@ -56,6 +57,15 @@ test('이름이 비슷한 다른 모델은 같은 모델로 세지 않는다', (
   assert.equal(said('joolz-aer2-adapter', '줄즈 에어2'), true);
   assert.equal(said('joolz-aer2-adapter', '줄즈 에어20'), false);
   assert.equal(said('daiichi-allie', '다이치 앨리스'), false);
+  assert.equal(said('rolligogo-e350lite', '**롤리고고 (LGO-E350 LITE / 10Ah)**'), true);
+  assert.equal(said('rolligogo-e350lite', '롤리고고 LGO-C250 PRO'), false);
+  assert.equal(said('redwing-gt-48v', 'AU테크 레드윙GT, 10인치'), true);
+  assert.equal(said('redwing-gt-48v', '에이유테크 레드윙 블랙 36V'), false);
+  assert.equal(said('nanowheel-nq-air-1000w', '나노휠 NQ-AIR 1000W Plus+가 후보'), true);
+  assert.equal(said('nanowheel-nq-air-1000w', '나노휠 NQ-AIR 1000W Plus+프리미엄 13Ah'), false);
+  assert.equal(said('nanowheel-nq-air-1000w', '나노휠 NQ-AIR 500W Plus+'), false);
+  assert.equal(said('alton-nimo-fd', '알톤 니모 FD 플러스 3'), false);
+  assert.equal(said('alton-nimo-fd', '알톤스포츠 니모 FD 시리즈'), true);
 });
 
 test('브랜드가 곁에 없거나 링크 주소에만 있으면 세지 않는다', () => {
@@ -81,13 +91,20 @@ test('열어 보지 않은 글은 확인 전으로 둔다', () => {
   assert.equal(describeSource({ url: 'https://never-opened.example/1', domain: 'never-opened.example', type: 'other' }).status, 'not_checked');
 });
 
-test('답 읽기: 모델, 비슷한 모델, 이름 순서, 함께 인용한 글', () => {
+test('답 읽기: 모델, 그 모델을 말한 답의 근거 글, 비슷한 모델, 이름 순서', () => {
   const a = readAnswer(answers['baby-strollers-best-strollers']);
   assert.deepEqual(a.recalled.map((r) => [r.pair.id, r.ais]), [['stokke-yoyo3', ['Claude']]]);
   assert.deepEqual(a.similar.map((s) => [s.name, s.ais]), [['부가부 드래곤플라이 플러스', ['Gemini']]]);
   assert.deepEqual(a.ais[0].first.map((f) => f.name), ['첫째', '둘째', '순위 없음']);
   assert.equal(a.ais[0].seller, 1);
   assert.equal(a.ais[3].answered, false);
-  assert.deepEqual(a.shared.map((s) => s.ais), [['Claude', 'Gemini']]);
+  assert.deepEqual(a.recalled[0].says.map((x) => [x.ai, x.seen]), [['Claude', 2]]);
   assert.equal(shortName('싸이벡스 (유아용품 브랜드)'), '싸이벡스');
+});
+
+test('브랜드 링크는 API 응답에 있는 이름일 때만 만든다', () => {
+  const e = (name, slug) => ({ name, slug });
+  assert.deepEqual(brandOf(pair('joolz-aer2-adapter'), [e('Joolz Aer 2', 'joolz-aer-2'), e('Joolz (줄즈)', 'joolz-줄즈')]), { name: '줄즈', slug: 'joolz-줄즈' });
+  assert.deepEqual(brandOf(pair('bugaboo-dragonfly'), [e('부가구', '부가구'), e('부가부', 'bugaboo')]), { name: '부가부', slug: 'bugaboo' });
+  assert.equal(brandOf(pair('stokke-yoyo3'), [e('스토케 요요5', '스토케-요요5')]), null);
 });

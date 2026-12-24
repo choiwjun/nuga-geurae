@@ -28,6 +28,7 @@ export async function startFake() {
     const url = new URL(req.url, 'http://x');
     state.hits.push(url.pathname + url.search);
     const send = (status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(body && JSON.stringify(body)); };
+    if (state.mode === 'slow') return void setTimeout(() => { state.mode = 'ok'; server.emit('request', req, res); }, 300);
     if (state.mode === 'down') return send(503, { error: 'x', code: 'UNAVAILABLE' }, { 'Retry-After': '5' });
     if (state.mode === 'limited') return send(429, { error: 'x', code: 'RATE_LIMITED' }, { 'Retry-After': '30' });
     if (req.headers.authorization !== 'Bearer test-key') return send(401, { error: 'x', code: 'UNAUTHORIZED' });

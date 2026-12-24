@@ -19,13 +19,13 @@ test('실제 응답 사본과 기대값', { skip: !dir || !existsSync(dir) }, ()
     assert.equal(a.week, e.week_start);
     for (const want of e.per_ai) {
       const got = a.ais.find((x) => x.model_id === want.model_id);
+      // 기대값은 12-23까지 확인한 글로 정했으므로, 그 뒤에 확인한 글은 '확인하지 않은 글'로 되돌려 센다
+      const later = (status) => got.sources.filter((x) => x.status === status && x.checkedOn > '2026-12-23').length;
+      const [paid, none] = [later('commission'), later('checked_none')];
       assert.deepEqual(
-        [got.seen, got.seller, got.commission, got.checkedNone, got.notChecked],
+        [got.seen, got.seller, got.commission - paid, got.checkedNone - none, got.notChecked + paid + none],
         [want.citations, want.seller, want.commission, want.checked_none, want.not_checked], `${e.slug} ${want.model_id}`);
     }
-    // 기대값은 유튜브 주소에 시작 시각(t=)이 붙으면 다른 글로 셌다. 앱은 같은 영상으로 본다.
-    const sameVideo = a.shared.filter((x) => x.domain === 'youtube.com' && !e.same_url_2plus.some((w) => w.url.includes('youtube')));
-    assert.equal(a.shared.length - sameVideo.length, e.same_url_2plus.length, `${e.slug} 함께 인용한 글`);
   }
   assert.ok(compared > 0);
 });

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createClient } from '../src/genrank.js';
 import { createApp } from '../src/server.js';
+import { pairs } from '../src/recalls.js';
 import { startFake } from './fake-genrank.js';
 
 let fake, dir, clock = 1_000_000_000_000;
@@ -34,6 +35,31 @@ test('질문 화면: 리콜 모델, 출처 링크, 이스케이프, 보안 머�
   assert.ok(!page.includes('<script>alert(1)'));
   assert.ok(!page.includes('test-key'));
   assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+});
+
+test('질문 화면에서 바로 라벨 번호를 확인하고, 대상이면 문의처까지 보인다', async () => {
+  const get = await serve(client());
+  const res = await get('/q/baby-strollers-best-strollers?m=stokke-yoyo3&v=142AA0062238');
+  const page = await res.text();
+  assert.match(page, /공지에 적힌 대상과 맞아요/);
+  assert.match(page, /tel:02-6049-4045/);
+  assert.match(page, /data-copy="ask-stokke-yoyo3"/);
+  assert.match(res.headers.get('cache-control'), /no-store/);
+  const plain = await (await get('/q/baby-strollers-best-strollers')).text();
+  assert.ok(!plain.includes('class="verdict'));
+  assert.match(plain, /genrank\.com\/ko-kr\/c\/products-baby-strollers/);
+  // 답에 없는 모델을 주소에 적어도 결과를 만들지 않는다
+  assert.ok(!(await (await get('/q/baby-strollers-best-strollers?m=anker-maggo-10k&v=A1642')).text()).includes('class="verdict'));
+});
+
+test('공유 그림: 화면마다 있고 실제로 열린다', async () => {
+  const get = await serve(client());
+  for (const p of ['/', '/about', '/q/baby-strollers-best-strollers', ...pairs.map((x) => `/m/${x.id}`)]) {
+    const at = (await (await get(p)).text()).match(/og:image" content="[^"]*?(\/og\/[^"]+)"/)[1];
+    const img = await get(at);
+    assert.equal(img.status, 200, at);
+    assert.equal(img.headers.get('content-type'), 'image/png');
+  }
 });
 
 test('첫 화면은 불러오지 못한 질문 수를 밝힌다', async () => {
@@ -82,19 +108,34 @@ test('API가 멈추면 저장해 둔 값을 쓰고 그렇다고 적는다', asyn
     const cold = await (await serve(client({ dir: path.join(dir, 'empty') })))('/q/baby-strollers-best-strollers');
     assert.equal(cold.status, 503);
     assert.ok(cold.headers.get('retry-after'));
+    assert.match(await cold.text(), /\/m\/stokke-yoyo3/);
+    const model = await (await serve(client({ dir: path.join(dir, 'empty') })))('/m/stokke-yoyo3?v=142AA0062238');
+    const text = await model.text();
+    assert.match(text, /공지에 적힌 대상과 맞아요/);
+    assert.match(text, /지금은 AI 답을 불러오지 못했어요/);
   } finally { fake.state.mode = 'ok'; }
+});
+
+test('API가 느리면 지난 값을 먼저 보여 주고, 늦게 온 답은 다음에 쓴다', async () => {
+  const api = client({ patience: 50 });
+  await api.results('baby-strollers-best-strollers');
+  clock += 7 * HOUR;
+  fake.state.mode = 'slow';
+  assert.equal((await api.results('baby-strollers-best-strollers')).fallback, true);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal((await api.results('baby-strollers-best-strollers')).fallback, false);
 });
 
 test('여섯 시간 뒤에는 ETag로 다시 확인한다', async () => {
   const api = client();
   await api.results('baby-strollers-best-strollers');
-  const n = fake.state.hits.length;
+  const n = fake.state.hits.length, etags = fake.state.etagHits;
   await api.results('baby-strollers-best-strollers');
   assert.equal(fake.state.hits.length, n);
   clock += 7 * HOUR;
   const again = await api.results('baby-strollers-best-strollers');
   assert.equal(again.fallback, false);
-  assert.equal(fake.state.etagHits, 1);
+  assert.equal(fake.state.etagHits, etags + 1);
 });
 
 test('429를 받으면 기다리라는 동안 다시 묻지 않는다', async () => {
