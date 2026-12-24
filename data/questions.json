@@ -3,18 +3,18 @@
     { "label": "유모차", "slug": "baby-strollers-best-strollers" },
     { "label": "여행용 유모차", "slug": "lightweight-strollers-travel-ko" },
     { "label": "보조배터리", "slug": "power-banks-ko" },
-    { "label": "아기 안전문", "slug": "baby-safety-best-safety-gate" },
+    { "label": "전동킥보드", "slug": "vehicles-micromobility-best-general-2" },
     { "label": "부모님 선물", "slug": "products-best-general-2" }
   ],
   "watch": [
     "baby-strollers-best-strollers",
     "lightweight-strollers-travel-ko",
     "strollers-car-seats-ko",
-    "strollers-offer-value-money-ko",
-    "baby-strollers-best-strollers-2",
     "baby-strollers-best-twin-strollers",
     "baby-strollers-best-car-seats",
-    "baby-strollers-best-safety-and-installation",
-    "power-banks-ko"
+    "power-banks-ko",
+    "e-bikes-e-scooters-commuting-ko",
+    "vehicles-micromobility-best-general",
+    "vehicles-micromobility-best-general-2"
   ]
 }
