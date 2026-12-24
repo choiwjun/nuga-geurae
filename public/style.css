@@ -11,8 +11,11 @@ main { padding-top: 20px; padding-bottom: 48px; }
 h1 { margin: 0 0 12px; font-size: clamp(27px, 7.4vw, 38px); line-height: 1.28; letter-spacing: -0.02em; text-wrap: balance; }
 h2 { margin: 0 0 8px; font-size: 21px; line-height: 1.4; letter-spacing: -0.01em; }
 h3 { margin: 24px 0 4px; font-size: 17px; }
+h4 { margin: 20px 0 6px; font-size: 15px; }
 main > h2 { margin-top: 36px; }
 section { margin-top: 44px; }
+h2.after { margin-top: 36px; }
+section.first { margin-top: 28px; }
 p { margin: 0 0 8px; }
 a { color: inherit; text-decoration-color: var(--soft); text-underline-offset: 3px; }
 a:hover { text-decoration-thickness: 2px; }
@@ -34,22 +37,28 @@ ul.plain { padding-left: 20px; list-style: disc; }
 ul.plain li { margin-bottom: 8px; }
 .models { margin-top: 12px; border-bottom: 1px solid var(--line); }
 .model { padding: 18px 0 10px; border-top: 1px solid var(--line); }
+.model h3.name { display: inline; }
 .model .name { font-size: 20px; font-weight: 700; color: var(--mark); text-decoration: none; margin-right: 8px; }
-.model .name:hover { text-decoration: underline; }
+.model a.name:hover { text-decoration: underline; }
 .model p { margin: 4px 0; }
+.model p.message { margin: 8px 0 12px; }
 .tag { font-size: 14px; color: var(--soft); white-space: nowrap; }
 .links li, .notices li, .sources li { padding: 11px 0; border-bottom: 1px solid var(--line); }
 .ais > li { padding-bottom: 6px; }
 details { margin-top: 12px; }
+summary.do { width: fit-content; padding: 0 16px; font-weight: 600; text-decoration: none; border: 1.5px solid var(--ink); border-radius: 8px; }
+details[open] > summary.do { margin-bottom: 12px; padding: 0; border-color: transparent; }
+button[aria-busy] { opacity: .6; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
-.facts { margin: 24px 0 0; }
+.facts { margin: 12px 0 0; }
 .facts div { padding: 12px 0; border-top: 1px solid var(--line); }
 .facts dt { font-size: 15px; color: var(--soft); }
 .facts dd { margin: 0; }
-.verdict { margin-top: 16px; padding: 16px 18px; background: var(--quiet); border-radius: 8px; scroll-margin-top: 16px; }
+.verdict { margin-top: 16px; padding: 16px 18px; background: var(--quiet); border-radius: 8px; scroll-margin-top: 130px; }
+a[href^="tel:"] { white-space: nowrap; }
 .verdict .big { font-size: 20px; font-weight: 700; }
 .verdict.bad .big { color: var(--mark); }
-.message { padding: 16px 18px; background: var(--quiet); border-radius: 8px; }
+.message { margin-bottom: 12px; padding: 16px 18px; background: var(--quiet); border-radius: 8px; }
 .empty, .note { padding: 14px 16px; background: var(--quiet); border-radius: 8px; }
 .note { font-size: 15px; margin-top: 16px; }
 footer { padding-top: 20px; padding-bottom: 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); }
