@@ -13,6 +13,8 @@
 
 AI 답과 인용한 글의 출처: [GenRank.com](https://www.genrank.com/ko-kr)
 
+시연 영상(1분 8초): https://youtu.be/xZgbLz9ZBPE
+
 ## 실행
 
 Node.js 22 이상이면 됩니다. 설치할 패키지는 없습니다.
