@@ -10,7 +10,7 @@ export const OFFICIAL_SEARCH = 'https://www.safetykorea.kr/recall/recallBoard';
 
 export const notices = parseCsv(read('recalls.csv'));
 const byNo = new Map(notices.map((n) => [n.no, n]));
-export const pairs = JSON.parse(read('pairs.json')).map((p) => ({ ...p, notice: byNo.get(p.notice) }));
+export const pairs = JSON.parse(read('pairs.json')).map((p) => ({ ...p, notice: byNo.get(p.notice), earlier: p.earlier && { ...p.earlier, notice: byNo.get(p.earlier.no) } }));
 const brands = JSON.parse(read('brands.json'));
 
 // GenRank 카테고리와, 공지를 모아 둔 물건 종류
@@ -73,7 +73,7 @@ export function matchAnswers(answers) {
 export function otherNotices(answers, kinds, matched) {
   if (!kinds.length) return [];
   const text = answers.map((a) => plainText(a.response_text)).join('\n');
-  const used = new Set(matched.filter((m) => m.saidBy.length).map((m) => m.pair.notice.no));
+  const used = new Set(matched.filter((m) => m.saidBy.length).flatMap((m) => [m.pair.notice.no, m.pair.earlier?.no]));
   const out = [];
   for (const [brand, names] of Object.entries(brands)) {
     const re = new RegExp(anyOf(names), 'i');

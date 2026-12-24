@@ -26,7 +26,7 @@ export async function find(api, q) {
   const words = wordsOf(q);
   const models = pairsForQuery(q);
   const notices = searchNotices(q);
-  const known = new Set(models.map((p) => p.notice.no));
+  const known = new Set(models.flatMap((p) => [p.notice.no, p.earlier?.no]));
   const out = { models, notices: notices.filter((n) => !known.has(n.no)), questions: [], categories: [], failed: false };
   try {
     out.categories = await categoriesFor(api, q, words);

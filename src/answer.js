@@ -1,6 +1,6 @@
 // GenRank 응답 하나를 화면에 쓸 값으로 바꾼다. 네트워크와 화면을 모르는 순수 계산이다.
 import { KINDS_BY_CATEGORY, matchAnswers, otherNotices } from './recalls.js';
-import { describeSource, sameUrlKey } from './sources.js';
+import { describeSource } from './sources.js';
 
 export const AI_NAME = {
   'anthropic/claude-haiku-5.5': 'Claude',
@@ -14,6 +14,16 @@ export const aiName = (id, models = []) => AI_NAME[id] ?? models.find((m) => m.m
 
 /** '싸이벡스 (유아용품 브랜드)' → '싸이벡스' */
 export const shortName = (name) => name.replace(/\s*\([^()]*(?:브랜드|회사)[^()]*\)\s*$/, '');
+
+/** 짝의 브랜드를 GenRank 응답에 있는 이름과 주소로 찾는다. 응답에 없으면 null이고 링크를 만들지 않는다. */
+export function brandOf(pair, entities) {
+  const called = (e, brand) => e.name.split(/[()]/).some((part) => part.trim().toLowerCase() === brand.toLowerCase());
+  for (const brand of pair.brand) {
+    const hit = entities.find((e) => called(e, brand));
+    if (hit) return { name: pair.brand[0], slug: hit.slug };
+  }
+  return null;
+}
 
 const count = (list, status) => list.filter((s) => s.status === status).length;
 
@@ -34,23 +44,13 @@ function perAi(r, models) {
   };
 }
 
-/** 두 곳 이상의 AI가 똑같이 인용한 글 */
-function sharedSources(ais) {
-  const seen = new Map();
-  for (const a of ais) for (const s of a.sources) {
-    const key = sameUrlKey(s.url);
-    if (!seen.has(key)) seen.set(key, { ...s, ais: new Set() });
-    seen.get(key).ais.add(a.ai);
-  }
-  return [...seen.values()].filter((s) => s.ais.size > 1).map((s) => ({ ...s, ais: [...s.ais] }));
-}
-
 export function readAnswer(result) {
   const { question, responses = [], models = [], week_start: week } = result;
   const answered = responses.filter((r) => r.status === 'ok');
   const kinds = (question.categories ?? []).flatMap((c) => KINDS_BY_CATEGORY[c] ?? []);
   const matches = matchAnswers(answered);
   const ais = responses.map((r) => perAi(r, models));
+  const entities = [...responses.flatMap((r) => r.entities ?? []), ...(result.entities ?? [])];
   const named = (ids) => ids.map((id) => aiName(id, models));
   return {
     slug: question.slug,
@@ -60,14 +60,18 @@ export function readAnswer(result) {
     week,
     asked: responses.length,
     kinds,
-    recalled: matches.filter((m) => m.saidBy.length).map((m) => ({ pair: m.pair, ais: named(m.saidBy) })),
+    recalled: matches.filter((m) => m.saidBy.length).map((m) => ({
+      pair: m.pair,
+      ais: named(m.saidBy),
+      says: ais.filter((a) => m.saidBy.includes(a.model_id)),
+      brand: brandOf(m.pair, entities),
+    })),
     similar: matches.flatMap((m) => {
       const names = [...new Set(m.similarBy.map((s) => s.name))];
       return names.map((name) => ({ pair: m.pair, name, ais: named(m.similarBy.filter((s) => s.name === name).map((s) => s.model_id)) }));
     }),
     otherNotices: otherNotices(answered, kinds, matches),
     ais,
-    shared: sharedSources(ais),
   };
 }
 
@@ -75,8 +79,9 @@ export function readAnswer(result) {
 export function recalledAcross(answers) {
   const out = new Map();
   for (const a of answers) for (const r of a.recalled) {
-    if (!out.has(r.pair.id)) out.set(r.pair.id, { pair: r.pair, ais: new Set(), questions: [] });
+    if (!out.has(r.pair.id)) out.set(r.pair.id, { pair: r.pair, brand: null, category: a.category, ais: new Set(), questions: [] });
     const row = out.get(r.pair.id);
+    row.brand ??= r.brand;
     r.ais.forEach((n) => row.ais.add(n));
     row.questions.push({ slug: a.slug, text: a.text, ais: r.ais, week: a.week });
   }

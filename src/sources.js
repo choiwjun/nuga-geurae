@@ -10,8 +10,9 @@ const MAKERS = new Set([
   'kr.roborock.com', 'lge.co.kr', 'sony.co.kr', 'apple.com', 'ikea.com', 'winix.com', 'babybjorn.kr',
   'cybex-online.com', 'joiebaby.co.kr', 'kdnavien.co.kr', 'pognae.com', 'ryanbaby.co.kr',
   'samchuly.co.kr', 'ssteamboy.com', 'blog.3boon1.com', 'bugaboo.com', 'joolz.co.kr',
+  'orbitbabyusa.com', 'stokke.com', 'inglesina.com', 'nunababy.com', 'babyjogger.eu',
 ]);
-const SHOPS = new Set(['shopping.yahoo.com']);
+const SHOPS = new Set(['shopping.yahoo.com', 'cybex-shop.co.kr', 'm.crederemall.co.kr', 'bhhacerloovo.cafe24.com', 'cuddlesandcarriages.com']);
 const REVIEW = new Set(['portal', 'social', 'community']);
 
 export const GROUP_LABEL = {
