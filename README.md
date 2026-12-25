@@ -13,6 +13,8 @@
 
 AI 답과 인용한 글의 출처: [GenRank.com](https://www.genrank.com/ko-kr)
 
+써 보기: https://preview-uiyj--nuga-geurae.amplify.app (로그인 없음)
+
 시연 영상(1분 8초): https://youtu.be/xZgbLz9ZBPE
 
 ## 실행
@@ -32,6 +34,8 @@ GENRANK_API_KEY=내_키 npm run verify:live
 | `SITE_URL` | 검색 엔진에 알릴 주소 (선택) |
 
 `npm run build`는 자주 여는 질문의 이번 주와 지난 세 주 답을 미리 받아 `.snapshot/`에 둡니다. API 한도를 지키느라 2분쯤 걸립니다. 키가 없으면 건너뜁니다.
+
+공개 주소는 AWS Amplify Gen 3에 올린 것입니다. 설정은 `amplify.jsonc`에 있고, API 키는 Amplify의 비밀 값으로만 넣습니다. 올릴 때마다 위의 `build`가 먼저 돌아 답을 함께 묶습니다.
 
 ## 쓰는 GenRank API
 

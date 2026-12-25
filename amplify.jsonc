@@ -1,0 +1,10 @@
+{
+  "name": "nuga-geurae",
+  "env": {
+    "preview": {}
+  },
+  "deploy": {
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint src/main.js",
+    "output_directory": ".amplify"
+  }
+}
