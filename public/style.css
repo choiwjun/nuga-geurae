@@ -50,6 +50,11 @@ summary.do { width: fit-content; padding: 0 16px; font-weight: 600; text-decorat
 details[open] > summary.do { margin-bottom: 12px; padding: 0; border-color: transparent; }
 button[aria-busy] { opacity: .6; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
+table { width: 100%; margin: 12px 0 20px; border-collapse: collapse; font-size: 15px; }
+caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+th, td { padding: 10px 0 10px 8px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th:first-child { padding-left: 0; text-align: left; white-space: normal; }
+thead th, tfoot th, tfoot td { font-weight: 400; color: var(--soft); }
 .facts { margin: 12px 0 0; }
 .facts div { padding: 12px 0; border-top: 1px solid var(--line); }
 .facts dt { font-size: 15px; color: var(--soft); }
