@@ -22,6 +22,17 @@ export const answers = {
   },
 };
 
+const named = (...names) => ({ entities: names.map((n, i) => ({ name: n, slug: n, rank: i + 1 })) });
+/** 지난 주 답. 여기 없는 주는 재지 않은 주다. */
+const past = {
+  '2025-12-28': [
+    response('anthropic/claude-haiku-5.5', '스토케 요요3를 권합니다.', { entities: [{ name: '첫째', slug: 'a', rank: 1 }] }),
+    response('google/gemini-3.5-flash-lite', '스토케 요요3도 좋습니다.', named('지난이름')),
+    response('serpapi/bing-copilot', '줄즈 에어2 어댑터를 권합니다. 스토케 요요3도요.', named('둘째')),
+  ],
+  '2025-12-21': [response('anthropic/claude-haiku-5.5', '아무 모델도 없습니다.', { entities: [{ name: '첫째', slug: 'a', rank: 1 }] })],
+};
+
 export async function startFake() {
   const state = { mode: 'ok', hits: [], etagHits: 0 };
   const server = http.createServer((req, res) => {
@@ -35,6 +46,10 @@ export async function startFake() {
     const slug = url.pathname.match(/\/questions\/([^/]+)\/results$/)?.[1];
     if (slug) {
       if (!answers[slug]) return send(404, { error: 'x', code: 'NOT_FOUND' });
+      const week = url.searchParams.get('week');
+      if (week && week !== WEEK) {
+        return past[week] ? send(200, { ...answers[slug], week_start: week, responses: past[week] }) : send(404, { error: 'x', code: 'WEEK_NOT_MEASURED' });
+      }
       if (req.headers['if-none-match'] === '"v1"') { state.etagHits++; return send(304); }
       return send(200, answers[slug], { ETag: '"v1"' });
     }
