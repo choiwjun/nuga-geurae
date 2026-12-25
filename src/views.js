@@ -10,6 +10,7 @@ const CSS = file('style.css'), JS = file('app.js');
 const GENRANK = 'https://www.genrank.com/ko-kr';
 const day = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
 const list = (names) => names.join(', ');
+const shortDay = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${m}/${d}`; };
 const out = (url, text) => html`<a href="${safeUrl(url)}" rel="noopener nofollow" target="_blank">${text}<span class="sr"> (새 창)</span></a>`;
 const genrankQuestion = (slug) => `${GENRANK}/q/${encodeURIComponent(slug)}`;
 const genrankName = (slug) => `${GENRANK}/e/${encodeURIComponent(slug)}`;
@@ -160,14 +161,45 @@ ${hidden && html`<input type="hidden" name="m" value="${pair.id}">`}
 const askBox = (pair) => html`<p class="message" id="ask-${pair.id}">${pair.ask}</p>
 <button class="copy" data-copy="ask-${pair.id}" hidden>문장 복사</button>`;
 
+/** '공지 뒤에도'는 견준 주가 모두 공지한 날 다음일 때만 쓴다 */
+function seenWeeks(pair, trend) {
+  const count = trend?.models.find((m) => m.pair.id === pair.id)?.count;
+  if (!count || count < 2) return '';
+  const after = trend.weeks[0].week > pair.notice.announced;
+  const span = trend.weeks.length === count ? `최근 ${count}주 내내` : `최근 ${trend.weeks.length}주 중 ${count}주`;
+  return ` ${after ? '공지가 나온 뒤에도 ' : ''}${span} 답에 나왔어요.`;
+}
+
+const nameLinks = (names) => names.map((n, i) => html`${i > 0 && ', '}${out(genrankName(n.slug), n.name)}`);
+const NAMES_SHOWN = 8;
+const nameLine = (label, names) => names.length > 0 && html`<p><b>${label} ${names.length}개</b><br>${nameLinks(names.slice(0, NAMES_SHOWN))}${names.length > NAMES_SHOWN && ` 외 ${names.length - NAMES_SHOWN}개`}</p>`;
+
+/** 지난 주 답과 견주기: 리콜 모델이 주마다 몇 곳의 답에 나왔나, 줄곧 나온 이름과 이번 주에 새로 나온 이름 */
+function trendSection({ trend, missing }, slug) {
+  const late = missing > 0 && html`<p class="note">지난 주 답 ${missing}개는 지금 불러오지 못해 빠졌어요. 잠시 뒤 다시 열면 보일 수 있어요.</p>`;
+  if (!trend) return late && html`<section><h2>지난 주 답과 견주기</h2>${late}</section>`;
+  const { weeks, models, steady, fresh } = trend;
+  return html`<section>
+<h2>최근 ${weeks.length}주 답과 견주기</h2>
+<p class="fine">AI 답은 주마다 달라질 수 있어요. 이번 주에도 물은 AI의 답만 견줬어요. ${out(genrankQuestion(slug), '출처: GenRank.com')}</p>
+${models.length > 0 && html`<table><caption>리콜 공지가 있는 모델을 말한 AI 수</caption>
+<thead><tr><th scope="col">모델</th>${weeks.map((w) => html`<th scope="col">${shortDay(w.week)}</th>`)}</tr></thead>
+<tbody>${models.map((m) => html`<tr><th scope="row"><a href="/m/${m.pair.id}">${m.pair.name}</a></th>${m.ais.map((ais) => html`<td>${ais.length ? `${ais.length}곳` : html`<span aria-hidden="true">–</span><span class="sr">없음</span>`}</td>`)}</tr>`)}</tbody>
+<tfoot><tr><th scope="row">답한 AI</th>${weeks.map((w) => html`<td>${w.answered}곳</td>`)}</tr></tfoot></table>`}
+${nameLine(`${weeks.length}주 내내 나온 이름`, steady)}
+${nameLine(`앞선 ${weeks.length - 1}주에는 없던 이름`, fresh)}
+${late}
+</section>`;
+}
+
 /** 질문 화면의 리콜 모델 하나: 공지 → 내 물건 확인 → 물어볼 말 → 이 모델을 말한 답의 근거 글 */
-function recalledItem({ pair, ais, says, brand }, slug, checked, open) {
+function recalledItem({ pair, ais, says, brand }, slug, checked, open, trend) {
   const mine = checked?.id === pair.id ? checked : null;
   const cited = says.reduce((n, a) => n + a.seen, 0);
   return html`
 <li class="model" id="${pair.id}">
 <h3 class="name">${pair.name}</h3>${RELATION[pair.relation] && html`<span class="tag">${RELATION[pair.relation]}</span>`}
-<p>${list(ais)}의 답에 이 이름이 나왔어요.</p>
+<p>${list(ais)}의 답에 이 이름이 나왔어요.${seenWeeks(pair, trend)}</p>
 <p>${pair.problem} <span class="fine">${out(pair.notice.url, `${day(pair.notice.announced)} 리콜 공지`)}</span></p>
 ${pair.earlier && html`<p>${pair.earlier.problem} <span class="fine">${out(pair.earlier.notice.url, `${day(pair.earlier.notice.announced)} 앞선 공지`)}</span></p>`}
 <details ${(open || mine) && 'open'}><summary class="do">내 물건이 대상인지 확인하기</summary>
@@ -190,7 +222,7 @@ function aiBlock(a) {
 ${a.seen > 0 ? html`<details><summary>근거 글 ${a.seen}개</summary><p class="fine">${partsOf([a])}</p><ul class="sources">${a.sources.map(sourceItem)}</ul></details>` : html`<p class="fine">근거 글이 없어요.</p>`}</li>`;
 }
 
-export function questionPage({ a, fallback, savedAt, checked }) {
+export function questionPage({ a, fallback, savedAt, checked, past }) {
   const saying = new Set(a.recalled.flatMap((r) => r.says.map((s) => s.model_id)));
   const rest = a.ais.filter((x) => !saying.has(x.model_id));
   return html`
@@ -201,13 +233,14 @@ ${fallback && fallbackNote(savedAt)}
 ${!a.active && html`<p class="note">GenRank가 더는 묻지 않는 질문이라 마지막으로 잰 답이에요.</p>`}
 <section>
 <h2>${a.recalled.length ? `답에 나온 모델 ${a.recalled.length}개에 리콜 공지가 있어요` : '답에 나온 모델의 리콜 공지'}</h2>
-${a.recalled.length ? html`<ul class="models">${a.recalled.map((r, i) => recalledItem(r, a.slug, checked, i === 0 && !checked))}</ul>`
+${a.recalled.length ? html`<ul class="models">${a.recalled.map((r, i) => recalledItem(r, a.slug, checked, i === 0 && !checked, past.trend))}</ul>`
     : a.kinds.length ? html`<p class="empty">답에 나온 모델과 짝이 맞는 공지를 찾지 못했어요. ${a.kinds.join(', ')} 공지만 견줬고, 못 찾았다고 안전하다는 뜻은 아니에요.</p>`
       : html`<p class="empty">이 물건 종류는 아직 공지를 모으지 않았어요. 살 모델을 정했다면 ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 이름으로 찾아보세요.</p>`}
 ${a.similar.length > 0 && html`<h3>이름이 비슷하지만 공지에 없는 모델</h3><ul class="plain">${a.similar.map((s) => html`<li><b>${s.name}</b> (${list(s.ais)}). 리콜 공지는 <a href="/m/${s.pair.id}">${s.pair.name}</a>에 대한 것이고, 공지에 이 이름은 없어요.</li>`)}</ul>`}
 ${a.otherNotices.length > 0 && html`<details><summary>답에 나온 브랜드의 다른 모델 공지</summary><p class="fine">AI가 권한 모델은 아니에요. 중고로 살 때 모델 이름을 견줘 보세요.</p>${a.otherNotices.map((o) => html`<h3>${o.brand}</h3><ul class="notices">${o.list.map(noticeItem)}</ul>`)}</details>`}
 ${rest.length > 0 && html`<details><summary>${a.recalled.length ? `리콜 공지가 있는 모델을 말하지 않은 AI ${rest.length}곳의 답` : `AI ${rest.length}곳의 답`}</summary><ul class="ais">${rest.map(aiBlock)}</ul></details>`}
-</section>`;
+</section>
+${trendSection(past, a.slug)}`;
 }
 
 export function modelPage({ pair, said, value, result, week }) {
@@ -269,7 +302,7 @@ export function about() {
 <p>글은 사이트의 robots.txt가 막지 않은 곳만 열었고, 본문은 저장하지 않았어요. 안내 문장 한 줄과 확인한 날짜만 남겼어요.</p>
 <h2>한계</h2>
 <ul class="plain">
-<li>AI 답은 물을 때마다 달라질 수 있어요. 여기 답은 GenRank가 그 주에 잰 것이에요.</li>
+<li>AI 답은 물을 때마다 달라질 수 있어요. 여기 답은 GenRank가 그 주에 잰 것이고, 질문 화면에서 최근 4주를 견줘 볼 수 있어요.</li>
 <li>새 공지가 나와도 목록을 다시 모으기 전에는 보이지 않아요.</li>
 <li>공지는 물건 하나하나에 대한 것이고, 브랜드 전체를 평가하지 않아요.</li>
 </ul>`;

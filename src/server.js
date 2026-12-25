@@ -1,10 +1,10 @@
-import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createClient } from './genrank.js';
 import { readAnswer, recalledAcross } from './answer.js';
 import { checkItem } from './check.js';
 import { find } from './find.js';
 import { pairs } from './recalls.js';
+import { compareWeeks, weeksBefore } from './weeks.js';
 import * as view from './views.js';
 
 const questions = JSON.parse(await readFile(new URL('../data/questions.json', import.meta.url), 'utf8'));
@@ -18,6 +18,8 @@ const HEADERS = {
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
+
+const PAST_WAIT_MS = 3e3; // 지난 주 답은 덤이라 이만큼만 기다린다. 늦게 온 답은 다음 화면에 쓴다
 
 /** 사람이 적은 라벨 번호나 산 날짜 */
 const asked = (url) => url.searchParams.get('v')?.trim().slice(0, 60) || null;
@@ -39,11 +41,22 @@ export function createApp(api = createClient()) {
     return { recalled: recalledAcross(current), week, asked: current.length, missing: questions.watch.length - current.length };
   }
 
+  /** 같은 질문의 지난 세 주 답과 견준 것. 못 불러온 주는 missing으로 센다. */
+  async function compared(current) {
+    let timer;
+    const late = new Promise((done) => { timer = setTimeout(done, PAST_WAIT_MS, undefined); });
+    const got = await Promise.all(weeksBefore(current.week_start).map((week) => Promise.race([
+      api.pastResults(current.question.slug, week).then((r) => r.data, () => undefined), late,
+    ])));
+    clearTimeout(timer);
+    return { trend: compareWeeks(current, got), missing: got.filter((r) => r === undefined).length };
+  }
+
   const pages = {
     async home() {
       return {
         title: 'AI가 권한 그 제품, 리콜된 적 있나? | 누가 그래',
-        description: 'AI가 추천한 유모차, 카시트, 보조배터리 모델에 정부 리콜 공지가 있는지 보고, 라벨 번호로 내 물건이 대상인지 확인하세요.',
+        description: 'AI가 추천한 유모차, 카시트, 보조배터리, 전동킥보드 모델에 정부 리콜 공지가 있는지 보고, 라벨 번호로 내 물건이 대상인지 확인하세요.',
         body: view.home({ ...(await watched()), examples: questions.examples }),
       };
     },
@@ -61,6 +74,7 @@ export function createApp(api = createClient()) {
       if (!SLUG.test(slug)) return null;
       const { data, fallback, savedAt } = await api.results(slug);
       const a = readAnswer(data);
+      const past = await compared(data);
       const names = a.recalled.map((r) => r.pair.name);
       const value = asked(url);
       const picked = a.recalled.find((r) => r.pair.id === url.searchParams.get('m'))?.pair;
@@ -71,7 +85,8 @@ export function createApp(api = createClient()) {
           ? `AI ${a.asked}곳의 답에 나온 ${names.join(', ')}에 리콜 공지가 있어요. 내 물건이 대상인지 확인하세요.`
           : `AI ${a.asked}곳이 먼저 말한 이름과 인용한 글, 리콜 공지를 맞춰 본 결과예요.`,
         image: 'question',
-        body: view.questionPage({ a, fallback, savedAt, checked }),
+        partial: past.missing > 0,
+        body: view.questionPage({ a, fallback, savedAt, checked, past }),
       };
     },
     async model(id, url) {
@@ -129,7 +144,7 @@ export function createApp(api = createClient()) {
       const p = await route(url);
       if (!p) return sorry(404, '없는 화면이에요', '주소가 바뀌었거나 잘못 적혔어요. 물건 이름으로 다시 찾아보세요.');
       if (p.redirect) return send(303, 'text/plain', '', { Location: p.redirect });
-      return page(200, { path: url.pathname, ...p }, { 'Cache-Control': url.searchParams.has('v') ? 'private, no-store' : 'public, max-age=300' });
+      return page(200, { path: url.pathname, ...p }, { 'Cache-Control': url.searchParams.has('v') ? 'private, no-store' : p.partial ? 'no-store' : 'public, max-age=300' });
     } catch (err) {
       if (err.status === 404) return sorry(404, 'GenRank에 없는 질문이에요', '질문이 바뀌었을 수 있어요. 물건 이름으로 다시 찾아보세요.');
       if (err.status) return sorry(503, '지금은 AI 답을 불러오지 못했어요', '잠시 뒤 다시 열어 주세요. 리콜 대상 확인은 지금도 돼요.', { 'Retry-After': String(err.retryAfter ?? 60) });
@@ -137,10 +152,4 @@ export function createApp(api = createClient()) {
       return sorry(500, '화면을 만들지 못했어요', '잠시 뒤 다시 열어 주세요.');
     }
   };
-}
-
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
-  const port = Number(process.env.PORT) || 3000;
-  const host = process.env.HOST || '0.0.0.0';
-  http.createServer(createApp()).listen(port, host, () => console.log(`http://localhost:${port}`));
 }

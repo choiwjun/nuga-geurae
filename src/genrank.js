@@ -3,8 +3,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const FRESH_MS = 6 * 3600e3;
+const PAST_FRESH_MS = 30 * 24 * 3600e3; // 지난 주에 잰 답은 바뀌지 않는다
+const SUNDAY_PER_MINUTE = 9; // GenRank는 새로 재는 일요일(한국 시간)에 분당 10번만 받는다
 const TIMEOUT_MS = 12e3;
 const PATIENCE_MS = 4e3; // 지난 값이 있으면 이만큼만 기다리고 그 값을 먼저 보여 준다
 const MAX_ENTRIES = 300;
@@ -21,7 +24,7 @@ export class GenRankError extends Error {
 export function createClient({
   key = process.env.GENRANK_API_KEY,
   base = process.env.GENRANK_BASE_URL || 'https://www.genrank.com/api/v2',
-  dir = process.env.SNAPSHOT_DIR || path.join(process.cwd(), '.snapshot'),
+  dir = process.env.SNAPSHOT_DIR || fileURLToPath(new URL('../.snapshot', import.meta.url)),
   perMinute = 20,
   patience = PATIENCE_MS,
   now = Date.now,
@@ -49,12 +52,16 @@ export function createClient({
     if (memory.size > MAX_ENTRIES) memory.delete(memory.keys().next().value);
   }
 
-  async function request(url, old) {
+  const isSunday = (t) => new Date(t + 9 * 3600e3).getUTCDay() === 0;
+
+  /** spare: 없어도 화면이 되는 요청. 꼭 필요한 요청의 몫을 남기려고 한도의 절반까지만 쓴다. */
+  async function request(url, old, spare) {
     if (!key) throw new GenRankError('NO_KEY', 503);
     const t = now();
     if (t < pausedUntil) throw new GenRankError('RATE_LIMITED', 429, Math.ceil((pausedUntil - t) / 1000));
     calls = calls.filter((c) => t - c < 60e3);
-    if (calls.length >= perMinute) throw new GenRankError('RATE_LIMITED', 429, 60);
+    const limit = isSunday(t) ? Math.min(perMinute, SUNDAY_PER_MINUTE) : perMinute;
+    if (calls.length >= (spare ? Math.floor(limit / 2) : limit)) throw new GenRankError('RATE_LIMITED', 429, 60);
     calls.push(t);
 
     let res;
@@ -70,17 +77,22 @@ export function createClient({
       const retry = Number(res.headers.get('retry-after')) || undefined;
       if (res.status === 429) pausedUntil = now() + (retry ?? 60) * 1000;
       const body = await res.json().catch(() => ({}));
+      // 그 주에 재지 않은 질문이라는 답도 기억해 다시 묻지 않는다
+      if (body.code === 'WEEK_NOT_MEASURED') return { at: now(), etag: null, body: null };
       throw new GenRankError(body.code || `HTTP_${res.status}`, res.status, retry);
     }
     return { at: now(), etag: res.headers.get('etag'), body: await res.json() };
   }
 
+  const urlOf = (pathname, params) => `${base}${pathname}?${new URLSearchParams({ language: 'ko', ...params })}`;
+  const resultsPath = (slug) => `/questions/${encodeURIComponent(slug)}/results`;
+
   /** → { data, savedAt, fallback } fallback이 true면 API가 안 돼 지난 값을 쓴 것 */
-  async function get(pathname, params = {}) {
-    const url = `${base}${pathname}?${new URLSearchParams({ language: 'ko', ...params })}`;
+  async function get(pathname, params = {}, { fresh = FRESH_MS, spare = false } = {}) {
+    const url = urlOf(pathname, params);
     const old = await saved(url);
-    if (old && now() - old.at < FRESH_MS) return { data: old.body, savedAt: old.at, fallback: false };
-    if (!flying.has(url)) flying.set(url, request(url, old).then((entry) => { keep(url, entry); return entry; }).finally(() => flying.delete(url)));
+    if (old && now() - old.at < fresh) return { data: old.body, savedAt: old.at, fallback: false };
+    if (!flying.has(url)) flying.set(url, request(url, old, spare).then((entry) => { keep(url, entry); return entry; }).finally(() => flying.delete(url)));
     let timer;
     const slow = old && new Promise((_, no) => { timer = setTimeout(() => no(new GenRankError('SLOW', 503)), patience); });
     try {
@@ -93,7 +105,15 @@ export function createClient({
   }
 
   return {
-    results: (slug) => get(`/questions/${encodeURIComponent(slug)}/results`),
+    async results(slug) {
+      const got = await get(resultsPath(slug));
+      // 다음 주가 되면 이 답이 '지난주 답'이 되므로 그 주소로도 기억해 둔다
+      const url = urlOf(resultsPath(slug), { week: got.data.week_start });
+      if (!memory.has(url)) keep(url, { at: got.savedAt, etag: null, body: got.data });
+      return got;
+    },
+    /** 지난 주의 답. 그 주에 재지 않았으면 data가 null이다. */
+    pastResults: (slug, week) => get(resultsPath(slug), { week }, { fresh: PAST_FRESH_MS, spare: true }),
     categories: (q) => get('/categories', { q }),
     questions: (category) => get(`/categories/${encodeURIComponent(category)}/questions`, { limit: '50' }),
     /** 지금 들고 있는 값을 파일로 남긴다. 빌드할 때만 쓴다. */

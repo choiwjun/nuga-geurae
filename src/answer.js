@@ -6,6 +6,8 @@ export const AI_NAME = {
   'anthropic/claude-haiku-5.5': 'Claude',
   'google/gemini-3.5-flash-lite': 'Gemini',
   'openai/gpt-6-luna': 'ChatGPT',
+  'serpapi/bing-copilot': '마이크로소프트 코파일럿',
+  'serpapi/google-ai-mode': '구글 AI 모드',
   'serpapi/google-ai-overview': '구글 AI 개요',
   'serpapi/naver-ai-mode': '네이버 AI탭',
   'serpapi/naver-ai-overview': '네이버 AI 브리핑',
