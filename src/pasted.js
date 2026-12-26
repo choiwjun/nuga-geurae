@@ -20,6 +20,16 @@ export const modelCodes = (model) => (model.match(/[A-Za-z][A-Za-z0-9]*(?:-[A-Za
 
 const codeIn = (text, code) => new RegExp(`(?<![A-Za-z0-9-])${code}(?![A-Za-z0-9-])`, 'i').test(text);
 
+/** 라벨에서 읽은 번호가 글자까지 같은 공지와, 짝으로 고정한 모델. 줄표와 띄어쓰기, 대소문자만 무시한다. */
+export function noticesWithCode(value) {
+  const bare = (s) => s.toUpperCase().replace(/[\s-]/g, '');
+  const code = bare(value);
+  return {
+    pairs: pairs.filter((p) => p.check?.type === 'code' && bare(p.check.code) === code),
+    notices: notices.filter((n) => modelCodes(n.model).some((c) => bare(c) === code)),
+  };
+}
+
 /** 답에 붙은 글 주소를 우리가 이미 확인한 자료와 견준다. 모르는 주소는 세기만 한다. */
 function linksIn(raw) {
   const found = new Map();

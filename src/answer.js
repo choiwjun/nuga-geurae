@@ -1,5 +1,5 @@
 // GenRank 응답 하나를 화면에 쓸 값으로 바꾼다. 네트워크와 화면을 모르는 순수 계산이다.
-import { KINDS_BY_CATEGORY, matchAnswers, otherNotices } from './recalls.js';
+import { KINDS_BY_CATEGORY, matchAnswers, otherNotices, plainText } from './recalls.js';
 import { describeSource } from './sources.js';
 
 export const AI_NAME = {
@@ -27,6 +27,15 @@ export function brandOf(pair, entities) {
   return null;
 }
 
+/** 이번 주 답 글에 이 짝의 브랜드 이름이 든 AI를 질문마다 모은다. */
+export function saidBrand(pair, results) {
+  const called = new RegExp(pair.brand.join('|'), 'i');
+  return results.flatMap(({ question, models, responses }) => {
+    const ais = responses.filter((r) => r.status === 'ok' && called.test(plainText(r.response_text))).map((r) => aiName(r.model_id, models));
+    return ais.length ? [{ slug: question.slug, text: question.text, ais }] : [];
+  });
+}
+
 const count = (list, status) => list.filter((s) => s.status === status).length;
 
 function perAi(r, models) {
@@ -42,6 +51,7 @@ function perAi(r, models) {
     seller: count(sources, 'seller'),
     commission: count(sources, 'commission'),
     checkedNone: count(sources, 'checked_none'),
+    notOpened: count(sources, 'not_opened'),
     notChecked: count(sources, 'not_checked'),
   };
 }

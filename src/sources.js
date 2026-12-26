@@ -40,7 +40,7 @@ export function sameUrlKey(url) {
 
 const disclosures = new Map(table.map((d) => [sameUrlKey(d.url), d]));
 
-/** seller | commission | checked_none | not_checked */
+/** seller | commission | checked_none | not_opened | not_checked */
 export function describeSource(citation) {
   const group = groupOf(citation);
   const base = { url: citation.url, domain: citation.domain, title: citation.title || citation.domain, group };
@@ -48,6 +48,7 @@ export function describeSource(citation) {
   const found = disclosures.get(sameUrlKey(citation.url));
   if (!found) return { ...base, status: 'not_checked' };
   if (found.disclosure === 'yes') return { ...base, status: 'commission', quote: found.quote, checkedOn: found.checked_on };
+  if (found.disclosure === 'closed') return { ...base, status: 'not_opened', why: found.quote, checkedOn: found.checked_on };
   return { ...base, status: 'checked_none', checkedOn: found.checked_on };
 }
 
@@ -55,5 +56,5 @@ export function describeSource(citation) {
 export function countSources(sources) {
   const unique = [...new Map(sources.map((s) => [sameUrlKey(s.url), s])).values()];
   const of = (status) => unique.filter((s) => s.status === status).length;
-  return { total: unique.length, seller: of('seller'), commission: of('commission'), checkedNone: of('checked_none'), notChecked: of('not_checked') };
+  return { total: unique.length, seller: of('seller'), commission: of('commission'), checkedNone: of('checked_none'), notOpened: of('not_opened'), notChecked: of('not_checked') };
 }
