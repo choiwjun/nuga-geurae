@@ -27,6 +27,11 @@ a:hover { text-decoration-thickness: 2px; }
 label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 15px; }
 .row { display: flex; gap: 8px; }
 input { flex: 1; min-width: 0; height: 52px; padding: 0 14px; font: inherit; color: inherit; background: var(--field); border: 1.5px solid var(--ink); border-radius: 8px; }
+textarea { display: block; width: 100%; min-height: 200px; padding: 12px 14px; font: inherit; color: inherit; background: var(--field); border: 1.5px solid var(--ink); border-radius: 8px; resize: vertical; }
+.paste { margin: 24px 0 0; }
+.paste button { width: 100%; margin: 10px 0; }
+.or { margin: 10px 0 0; }
+.or a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 input::placeholder { color: var(--soft); opacity: 1; }
 button { height: 52px; padding: 0 18px; font: inherit; font-weight: 600; white-space: nowrap; color: var(--bg); background: var(--ink); border: 0; border-radius: 8px; cursor: pointer; }
 button.copy { height: 46px; background: none; color: var(--ink); border: 1.5px solid var(--ink); }
