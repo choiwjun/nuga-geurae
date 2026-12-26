@@ -17,6 +17,7 @@ AI에게 유모차나 전동킥보드를 추천받으면, 이미 리콜 공지�
 2. '근거 글 보기'를 누르면 어느 AI가 어떤 글을 근거로 들었는지, 그 글을 누가 썼는지 하나씩 나옵니다.
 3. 라벨 번호나 산 날짜를 적으면 내 물건이 공지의 대상 범위에 드는지, 대상이면 무엇을 할지와 문의처가 나옵니다.
 4. 중고로 산다면 바로 아래에서 판매자에게 물어볼 문장을 복사합니다.
+5. '내 물건으로 저장'을 누르면 첫 화면 맨 위에 남습니다. 새 주에 그 모델이 또 AI 답에 나오거나 새 공지가 생기면 표시합니다. 저장한 것은 그 브라우저에만 있습니다.
 
 AI 답과 인용한 글의 출처: [GenRank.com](https://www.genrank.com/ko-kr)
 
@@ -25,6 +26,21 @@ AI에게 따로 받은 답이 있으면 [붙여 넣어서](https://preview-uiyj-
 써 보기: https://preview-uiyj--nuga-geurae.amplify.app (로그인 없음)
 
 시연 영상(1분 8초): https://youtu.be/xZgbLz9ZBPE
+
+휴대폰 화면: 폭 320~1280px 여섯 가지에서 가로 넘침 0px, 가장 낮은 글자 대비 5.94 대 1 ([잰 값](docs/phone.md), [화면 그림](docs/screens.png))
+
+## 심사 항목마다 볼 곳
+
+| 항목 | 화면 | 내용 | 코드 |
+|---|---|---|---|
+| 독창성 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/) | 리콜 공지 뒤에도 AI가 그 모델을 몇 주나 말했는지와, 그 답의 근거 글을 쓴 곳 | `src/weeks.js`, `src/sources.js` |
+| 데이터의 새 쓰임 | [여행용 경량 유모차 질문](https://preview-uiyj--nuga-geurae.amplify.app/q/lightweight-strollers-travel-ko) | GenRank의 AI 답을 정부 리콜 공지, 근거 글의 수수료 안내와 이음 | `src/recalls.js`, `data/pairs.json`, `data/disclosures.csv` |
+| 사용자와 문제 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/)의 '내 물건' | 사기 전이나 중고 거래 전에 열고, 저장한 물건에 새 소식이 있으면 다시 봄 | `public/mine.js` |
+| 핵심 기능 | [스토케 요요3](https://preview-uiyj--nuga-geurae.amplify.app/m/stokke-yoyo3) | 라벨 번호를 적으면 대상인지, 할 일, 문의처, 판매자에게 물을 문장이 나옴 | `src/check.js`, `public/app.js` |
+| 디자인과 만듦새 | [화면 그림](docs/screens.png), [잰 값](docs/phone.md) | 폭 여섯 가지의 가로 넘침과 글자 대비 | `public/style.css`, `scripts/measure-phone.js` |
+| 검색 노출 | [sitemap.xml](https://preview-uiyj--nuga-geurae.amplify.app/sitemap.xml) | 질문과 모델마다 주소, 제목, 설명, 미리보기 그림. 본문은 첫 HTML에 있음 | `src/views.js`, `src/server.js`, `public/og/` |
+| GenRank.com 연결 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/)의 모델 카드 | 카드마다 GenRank 질문과 브랜드 링크, 측정한 주 | `src/views.js` |
+| 안정성 | [만든 방법](https://preview-uiyj--nuga-geurae.amplify.app/about) | API가 늦거나 멈추면 저장해 둔 값을 보여 주고 그렇다고 적음 | `src/genrank.js`, `test/server.test.js`, `test/mine.test.js` |
 
 ## 실행
 
@@ -56,7 +72,7 @@ GENRANK_API_KEY=내_키 npm run verify:live
 | `GET /api/v2/categories?q=` | 적은 말을 물건 종류로 잇기 |
 | `GET /api/v2/categories/{key}/questions` | 그 종류로 AI에게 물은 질문 |
 
-받은 답은 6시간 동안 다시 쓰고, 그 뒤에는 `ETag`로 바뀌었는지만 묻습니다. 지난 주 답은 바뀌지 않으므로 한 달 동안 다시 씁니다. 지난 주 답에는 분당 요청 몫의 절반까지만 쓰고, 못 받은 주가 있으면 화면에 적습니다. API가 안 되거나 4초 넘게 늦으면 저장해 둔 값을 보여 주고 그렇다고 화면에 적습니다. 저장해 둔 값도 없으면 라벨 번호 확인만 먼저 쓸 수 있게 안내합니다.
+받은 답은 6시간 동안 다시 쓰고, 그 뒤에는 `ETag`로 바뀌었는지만 묻습니다. 지난 주 답은 바뀌지 않으므로 한 달 동안 다시 씁니다. 지난 주 답에는 분당 요청 몫의 절반까지만 쓰고, 못 받은 주가 있으면 화면에 적습니다. API가 안 되거나 4초 넘게 늦으면 저장해 둔 값을 보여 주고, 첫 화면과 질문·모델 화면에 언제 저장한 값인지 적습니다. 저장해 둔 값도 없으면 라벨 번호 확인만 먼저 쓸 수 있게 안내합니다.
 
 각 화면은 GenRank.com의 같은 질문(`/q/`), 브랜드(`/e/`), 물건 종류(`/c/`) 화면으로 이어집니다. 주소는 API가 준 이름으로만 만듭니다.
 
@@ -90,7 +106,8 @@ GenRank 응답은 저장소에 넣지 않았습니다. 테스트는 직접 지�
 
 ## 검사
 
-- `npm test`: 대상 범위의 경계 숫자, 비슷한 이름, 링크 속 글자, API 중단과 한도 초과, 이스케이프를 봅니다.
+- `npm test`: 대상 범위의 경계 숫자, 비슷한 이름, 링크 속 글자, API 중단과 한도 초과, 이스케이프, 내 물건 저장과 새 소식 표시를 봅니다.
+- `npm run measure:phone`: Chrome으로 화면 6개를 폭 6가지로 열어 가로 넘침, 글자 대비, 단추 높이를 잽니다. `CHROME`에 실행 파일 경로를 적습니다.
 - `npm run check:data`: 리콜 공지, 문의처, 수수료 안내 자료를 원문과 다시 견줍니다. 키가 필요 없고, 원문 사이트에 접속합니다.
 - `npm run verify:live`: 진짜 API로 질문 하나를 받아 앱의 계산을 다른 방법으로 다시 세고, 최근 4주 계산은 GenRank가 따로 주는 주별 기록과 견줘 `통과`나 `불일치`를 찍습니다.
 
