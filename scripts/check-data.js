@@ -3,12 +3,15 @@
 //   npm run check:data              전부
 //   npm run check:data -- recalls   공지 내용만 (disclosures: 인용한 글만, dates: 공표일만, contacts: 문의처만. 전부는 몇 분 걸림)
 import { readFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { parseCsv } from '../src/csv.js';
 import { allowed } from '../src/robots.js';
 
 const AGENT = 'nuga-geurae-check';
 const read = (name) => parseCsv(readFileSync(new URL(`../data/${name}.csv`, import.meta.url), 'utf8'));
-const get = (url, ms = 20e3) => fetch(url, { headers: { 'User-Agent': `Mozilla/5.0 (compatible; ${AGENT})` }, signal: AbortSignal.timeout(ms) });
+const once = (url, ms) => fetch(url, { headers: { 'User-Agent': `Mozilla/5.0 (compatible; ${AGENT})` }, signal: AbortSignal.timeout(ms) });
+// 연결이 끊기면 3초 쉬고 한 번만 더 연다. 글이 바뀐 것과 잠깐 끊긴 것을 헷갈리지 않으려는 것
+const get = (url, ms = 20e3) => once(url, ms).catch(() => sleep(3e3).then(() => once(url, ms)));
 
 const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”' };
 const flat = (html) => html
