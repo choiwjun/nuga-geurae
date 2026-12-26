@@ -21,9 +21,9 @@ test('실제 응답 사본과 기대값', { skip: !dir || !existsSync(dir) }, ()
       const got = a.ais.find((x) => x.model_id === want.model_id);
       // 기대값은 12-23까지 확인한 글로 정했으므로, 그 뒤에 확인한 글은 '확인하지 않은 글'로 되돌려 센다
       const later = (status) => got.sources.filter((x) => x.status === status && x.checkedOn > '2026-12-23').length;
-      const [paid, none] = [later('commission'), later('checked_none')];
+      const [paid, none, shut] = [later('commission'), later('checked_none'), later('not_opened')];
       assert.deepEqual(
-        [got.seen, got.seller, got.commission - paid, got.checkedNone - none, got.notChecked + paid + none],
+        [got.seen, got.seller, got.commission - paid, got.checkedNone - none, got.notChecked + paid + none + shut],
         [want.citations, want.seller, want.commission, want.checked_none, want.not_checked], `${e.slug} ${want.model_id}`);
     }
   }

@@ -122,7 +122,7 @@ test('근거 글은 주소 꼬리표만 다르면 한 번만 센다', () => {
   const s = (url, status) => ({ url, status });
   assert.deepEqual(
     countSources([s('https://blog.example/2?utm_source=x', 'commission'), s('https://www.blog.example/2/', 'commission'), s('https://shop.example/1', 'seller'), s('깨진 주소', 'not_checked')]),
-    { total: 3, seller: 1, commission: 1, checkedNone: 0, notChecked: 1 },
+    { total: 3, seller: 1, commission: 1, checkedNone: 0, notOpened: 0, notChecked: 1 },
   );
 });
 

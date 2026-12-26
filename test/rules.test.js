@@ -110,3 +110,11 @@ test('브랜드 링크는 API 응답에 있는 이름일 때만 만든다', () =
   assert.deepEqual(brandOf(pair('bugaboo-dragonfly'), [e('부가구', '부가구'), e('부가부', 'bugaboo')]), { name: '부가부', slug: 'bugaboo' });
   assert.equal(brandOf(pair('stokke-yoyo3'), [e('스토케 요요5', '스토케-요요5')]), null);
 });
+
+test('못 연 글은 안내를 못 찾은 글과 따로 센다', () => {
+  const shut = describeSource({ url: 'https://pwice.com/', domain: 'pwice.com', type: 'other' });
+  assert.equal(shut.status, 'not_checked');
+  const pages = describeSource({ url: 'https://www.pwice.com/best-power-banks/', domain: 'pwice.com', type: 'other' });
+  assert.equal(pages.status, 'not_opened');
+  assert.match(pages.why, /403/);
+});

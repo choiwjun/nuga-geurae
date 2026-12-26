@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -7,6 +8,7 @@ import path from 'node:path';
 import { createClient } from '../src/genrank.js';
 import { createApp } from '../src/server.js';
 import { pairs } from '../src/recalls.js';
+import { brands, kinds } from '../src/shelves.js';
 import { startFake } from './fake-genrank.js';
 
 let fake, dir, clock = 1_000_000_000_000;
@@ -54,12 +56,37 @@ test('질문 화면에서 바로 라벨 번호를 확인하고, 대상이면 문
 
 test('공유 그림: 화면마다 있고 실제로 열린다', async () => {
   const get = await serve(client());
-  for (const p of ['/', '/about', '/q/baby-strollers-best-strollers', ...pairs.map((x) => `/m/${x.id}`)]) {
+  for (const p of ['/', '/about', '/q/baby-strollers-best-strollers', ...pairs.map((x) => `/m/${x.id}`), ...kinds.map((k) => `/k/${k.slug}`), ...brands.map((b) => `/b/${b.slug}`)]) {
     const at = (await (await get(p)).text()).match(/og:image" content="[^"]*?(\/og\/[^"]+)"/)[1];
     const img = await get(at);
     assert.equal(img.status, 200, at);
     assert.equal(img.headers.get('content-type'), 'image/png');
   }
+});
+
+test('브랜드와 종류 화면: 제 주소와 제목이 있고, 카드와 모델 화면에서 이어진다', async () => {
+  const get = await serve(client());
+  assert.equal(brands.flatMap((b) => b.pairs).length, pairs.length);
+  assert.equal(kinds.flatMap((k) => k.pairs).length, pairs.length);
+  const titles = new Set();
+  for (const p of [...kinds.map((k) => `/k/${k.slug}`), ...brands.map((b) => `/b/${b.slug}`)]) {
+    const res = await get(p), page = await res.text();
+    assert.equal(res.status, 200, p);
+    assert.match(page, new RegExp(`rel="canonical" href="http[^"]*${p}"`));
+    titles.add(page.match(/<title>(.*?)<\/title>/)[1]);
+  }
+  assert.equal(titles.size, kinds.length + brands.length);
+  const stokke = await (await get('/b/stokke')).text();
+  assert.match(stokke, /근거 글 2개/);
+  assert.match(stokke, /2026년 1월 4일 주/);
+  assert.match(await (await get('/k/strollers')).text(), /genrank\.com\/ko-kr\/c\/products-baby-strollers/);
+  for (const p of ['/', '/m/stokke-yoyo3']) {
+    const page = await (await get(p)).text();
+    assert.match(page, /href="\/b\/stokke"/);
+    assert.match(page, /href="\/k\/strollers"/);
+  }
+  assert.equal((await get('/b/none')).status, 404);
+  assert.equal((await get('/k/none')).status, 404);
 });
 
 test('첫 화면은 불러오지 못한 질문 수를 밝힌다', async () => {
@@ -163,6 +190,51 @@ test('한꺼번에 물어도 한 번만 부르고, 파일로 남긴 값은 키 �
 test('검색 엔진용 파일', async () => {
   const get = await serve(client());
   const map = await (await get('/sitemap.xml')).text();
-  assert.match(map, /\/m\/stokke-yoyo3<\/loc>/);
+  for (const p of ['m/stokke-yoyo3', 'b/anker', 'k/power-banks']) assert.ok(map.includes(`/${p}</loc>`), p);
   assert.match(await (await get('/robots.txt')).text(), /Sitemap: http/);
+});
+
+test('라벨 화면: 손으로 적는 칸은 늘 있고, 고른 모델이면 결과로, 아니면 번호가 같은 공지로 간다', async () => {
+  const get = await serve(client());
+  const res = await get('/label?m=stokke-yoyo3');
+  const page = await res.text();
+  assert.match(page, /<option value="stokke-yoyo3"[^>]*selected/);
+  assert.ok(!page.includes('value="bugaboo-dragonfly"')); // 산 날짜는 라벨에 없다
+  assert.match(page, /name="v"/);
+  assert.match(page, /id="scan"[^>]*hidden/); // 사진 부분은 스크립트가 켠다
+  assert.ok(!/<form[^>]*multipart|name="photo"/.test(page)); // 사진은 양식에 실려 가지 않는다
+  const policy = res.headers.get('content-security-policy');
+  assert.match(policy, /connect-src 'self'/);
+  assert.match(policy, /'wasm-unsafe-eval'/);
+  assert.equal(res.headers.get('cross-origin-embedder-policy'), 'require-corp');
+  const go = await get('/label?m=stokke-yoyo3&v=142AA0062238');
+  assert.equal(go.status, 303);
+  assert.equal(go.headers.get('location'), '/m/stokke-yoyo3?v=142AA0062238#result-stokke-yoyo3');
+  const loose = await get('/label?m=&v=a1642');
+  const found = await loose.text();
+  assert.match(found, /이 번호가 적힌 리콜 공지가 \d+건 있어요/);
+  assert.match(found, /name="robots" content="noindex"/);
+  assert.match(loose.headers.get('cache-control'), /no-store/);
+  assert.match(await (await get('/label?m=&v=ZZ99999')).text(), /못 찾았다고 안전하다는 뜻은 아니에요/);
+});
+
+test('다른 화면의 보안 규칙은 라벨 화면 때문에 느슨해지지 않는다', async () => {
+  const get = await serve(client());
+  for (const p of ['/', '/about', '/m/stokke-yoyo3']) {
+    const res = await get(p);
+    assert.ok(!res.headers.get('content-security-policy').includes('wasm'));
+    assert.equal(res.headers.get('cross-origin-embedder-policy'), null);
+  }
+});
+
+test('글자 읽는 프로그램: 라벨 화면이 쓰는 파일이 모두 열리고, 큰 파일은 눌러서 준다', async () => {
+  const get = await serve(client());
+  for (const p of ['/label.js', '/label-worker.js', '/label-reader.js', '/check.js', '/label/ort.wasm.min.mjs', '/label/ort-wasm-simd-threaded.mjs', '/label/ch_PP-OCRv4_det_infer.onnx', '/label/ppocr_keys_v1.txt', '/label/sample.png', '/label/NOTICE.txt', '/label/LICENSE-Apache-2.0.txt']) {
+    const res = await get(p);
+    assert.equal(res.status, 200, p);
+    await res.arrayBuffer();
+  }
+  const engine = new Uint8Array(await (await get('/label/ort-wasm-simd-threaded.wasm.gz')).arrayBuffer());
+  assert.ok(engine.length < 4e6);
+  assert.equal(gunzipSync(engine).subarray(1, 4).toString(), 'asm');
 });
