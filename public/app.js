@@ -1,6 +1,6 @@
 // 화면은 이 파일 없이도 다 된다. 복사 단추와 '찾는 중' 표시만 여기서 켠다.
 for (const form of document.forms) {
-  const button = form.querySelector('button');
+  const button = form.querySelector('button:not([type=button])');
   const before = button.textContent;
   form.addEventListener('submit', () => { button.textContent = '찾는 중'; button.setAttribute('aria-busy', 'true'); });
   addEventListener('pageshow', () => { button.textContent = before; button.removeAttribute('aria-busy'); });
