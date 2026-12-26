@@ -48,3 +48,15 @@ export function compareWeeks(current, past) {
     fresh: names.filter((n, i) => n.seen === 0 && ![...earlier, ...names.slice(0, i).map((x) => x.name)].some((e) => sameName(e, n.name))),
   };
 }
+
+/**
+ * 여러 질문을 합쳐, 공지가 나온 뒤 견준 주 중 몇 주나 그 모델이 답에 나왔는지 센다.
+ * 한 질문이라도 답이 없는 주는 덜 세게 되므로 빼고, 공지보다 먼저 시작한 주도 뺀다.
+ */
+export function weeksAfterNotice(pair, trends) {
+  if (!trends.length || trends.some((t) => !t)) return { weeks: 0, seen: 0 };
+  const weeks = trends[0].weeks.map((w) => w.week)
+    .filter((week) => week > pair.notice.announced && trends.every((t) => t.weeks.some((w) => w.week === week)));
+  const said = (t, week) => t.models.find((m) => m.pair.id === pair.id)?.ais[t.weeks.findIndex((w) => w.week === week)].length > 0;
+  return { weeks: weeks.length, seen: weeks.filter((week) => trends.some((t) => said(t, week))).length };
+}

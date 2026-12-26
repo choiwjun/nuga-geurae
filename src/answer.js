@@ -81,11 +81,12 @@ export function readAnswer(result) {
 export function recalledAcross(answers) {
   const out = new Map();
   for (const a of answers) for (const r of a.recalled) {
-    if (!out.has(r.pair.id)) out.set(r.pair.id, { pair: r.pair, brand: null, category: a.category, ais: new Set(), questions: [] });
+    if (!out.has(r.pair.id)) out.set(r.pair.id, { pair: r.pair, brand: null, category: a.category, ais: new Set(), questions: [], sources: [] });
     const row = out.get(r.pair.id);
     row.brand ??= r.brand;
     r.ais.forEach((n) => row.ais.add(n));
     row.questions.push({ slug: a.slug, text: a.text, ais: r.ais, week: a.week });
+    row.sources.push(...r.says.flatMap((s) => s.sources));
   }
   return [...out.values()]
     .map((r) => ({ ...r, ais: [...r.ais] }))

@@ -29,6 +29,7 @@ export function groupOf({ domain = '', type }) {
 
 /** 같은 글인지 견주는 값. www와 추적용 꼬리표는 떼고 글 번호는 남긴다. */
 export function sameUrlKey(url) {
+  if (!URL.canParse(url)) return url;
   const u = new URL(url);
   const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
   let path = u.pathname;
@@ -48,4 +49,11 @@ export function describeSource(citation) {
   if (!found) return { ...base, status: 'not_checked' };
   if (found.disclosure === 'yes') return { ...base, status: 'commission', quote: found.quote, checkedOn: found.checked_on };
   return { ...base, status: 'checked_none', checkedOn: found.checked_on };
+}
+
+/** 여러 답의 근거 글을 합쳐 센다. 같은 글은 한 번만 센다. */
+export function countSources(sources) {
+  const unique = [...new Map(sources.map((s) => [sameUrlKey(s.url), s])).values()];
+  const of = (status) => unique.filter((s) => s.status === status).length;
+  return { total: unique.length, seller: of('seller'), commission: of('commission'), checkedNone: of('checked_none'), notChecked: of('not_checked') };
 }

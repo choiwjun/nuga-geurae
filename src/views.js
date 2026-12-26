@@ -68,35 +68,51 @@ const searchForm = (q = '') => html`
 <div class="row"><input id="q" name="q" value="${q}" maxlength="60" required autocomplete="off" placeholder="예: 유모차, 스토케 요요3" enterkeyhint="search"><button>확인하기</button></div>
 </form>`;
 
-const modelRow = ({ pair, ais, questions }) => html`
+/** 공지가 나온 뒤의 주가 둘은 되어야 '몇 주 중 몇 주'라고 적는다 */
+const afterNotice = ({ weeks, seen }) => weeks > 1 && `리콜 공지 뒤 최근 ${weeks}주 중 ${seen}주 답에 나왔어요`;
+
+const modelRow = ({ pair, ais, questions, after, cited }) => html`
 <li class="model">
 <a class="name" href="/m/${pair.id}">${pair.name}</a>
 ${RELATION[pair.relation] && html`<span class="tag">${RELATION[pair.relation]}</span>`}
-<p>이 이름을 말한 AI: ${list(ais)}${questions && html`<br><span class="fine">질문: ${questions[0].text}${questions.length > 1 && ` 외 ${questions.length - 1}개`}</span>`}</p>
-<p class="fine">${day(pair.notice.announced)} 리콜 공지. ${pair.problem}</p>
-<p><a href="/m/${pair.id}">내 물건이 대상인지 확인</a></p>
+<p>${afterNotice(after) && html`<b>${afterNotice(after)}</b><br>`}${cited.total ? html`근거 글 ${cited.total}개: <span class="n">파는 곳·만든 회사 ${cited.seller}</span> · <span class="n">수수료 안내 ${cited.commission}</span>${cited.notChecked > 0 && html` · <span class="n">확인 전 ${cited.notChecked}</span>`}` : '이 모델을 말한 답에는 근거 글이 없어요'}</p>
+<p class="fine">말한 AI: ${list(ais)}<br>질문: ${questions[0].text}${questions.length > 1 && ` 외 ${questions.length - 1}개`}<br>${day(pair.notice.announced)} 리콜 공지. ${pair.problem}</p>
+<p class="go"><a href="/q/${questions[0].slug}#${pair.id}">근거 글 보기</a><a href="/m/${pair.id}">내 물건이 대상인지 확인</a></p>
 </li>`;
+
+/** 첫 화면 맨 위의 두 숫자. 모두 이번에 받은 답에서 센 값이다. */
+function counted({ recalled, cited }) {
+  if (!recalled.length) return '';
+  const span = Math.max(...recalled.map((r) => r.after.weeks));
+  const steady = recalled.filter((r) => r.after.weeks === span && r.after.seen === span).length;
+  return html`<ul class="counted">
+<li>리콜 공지가 있는 <b>모델 ${recalled.length}개</b>가 이번 주 AI 답에 나왔어요.${span > 1 && steady > 0 && html` 그중 <b>${steady}개</b>는 공지 뒤 최근 ${span}주 내내 나왔어요.`}</li>
+${cited.total > 0 && html`<li>그 답들의 <b>근거 글 ${cited.total}개</b> 중 파는 곳이나 만든 회사가 쓴 글이 <b>${cited.seller}개</b>, 수수료나 협찬을 받았다고 적은 글이 <b>${cited.commission}개</b>예요.${cited.notChecked > 0 && ` ${cited.notChecked}개는 아직 확인하지 않았어요.`}</li>`}
+</ul>`;
+}
 
 const fallbackNote = (at) => html`<p class="note">지금 GenRank에서 답이 오지 않아 ${day(new Date(at + 9 * 3600e3).toISOString().slice(0, 10))}에 저장해 둔 값을 보여 줘요.</p>`;
 
 const pairLinks = () => html`<ul class="links">${pairs.map((p) => html`<li><a href="/m/${p.id}">${p.name}</a> <span class="tag">${p.kind}</span></li>`)}</ul>`;
 
-export function home({ recalled, examples, week, missing, asked }) {
+export function home({ recalled, cited, examples, week, missing, late, asked }) {
   return html`
-<h1>AI가 권한 그 제품,<br>리콜된 적 있나?</h1>
-<p class="lead">AI가 추천한 모델 이름을 정부 리콜 공지와 맞춰 보고, 내 물건이나 사려는 물건이 그 대상인지 라벨 번호로 확인해요.</p>
+<h1>리콜된 뒤에도 AI가 권한 모델, <span class="line">근거 글은 누가 썼나?</span></h1>
+<p class="lead">AI 답에 나온 모델을 정부 리콜 공지와 맞춰 보고, 그 답이 근거로 든 글을 누가 썼는지 보여 줘요.</p>
+${counted({ recalled, cited })}
+${week && html`<p class="fine">${day(week)} 주에 GenRank가 AI에게 물은 유모차, 카시트, 보조배터리, 전동킥보드 질문 ${asked}개에서 셌어요. 같은 글은 한 번만 셌어요. ${out(GENRANK, '출처: GenRank.com')}</p>`}
 ${searchForm()}
-<p class="or"><a href="/read">AI에게 받은 답이 있으면 통째로 붙여 넣기</a></p>
 <nav class="examples" aria-label="바로 보기">${examples.map((e) => html`<a href="/q/${e.slug}">${e.label}</a>`)}</nav>
 <section aria-labelledby="now">
 <h2 id="now">이번 주 AI가 말한 모델 중 리콜 공지가 있는 것</h2>
-${week && html`<p class="fine">${day(week)} 주에 GenRank가 AI에게 물은 유모차, 카시트, 보조배터리, 전동킥보드 질문 ${asked}개를 봤어요.</p>`}
 ${recalled.length
-    ? html`<ul class="models">${recalled.map(modelRow)}</ul>`
+    ? html`<p class="fine">근거 글은 답 전체에 붙은 것이라 이 모델 얘기가 없는 글도 있어요.</p><ul class="models">${recalled.map(modelRow)}</ul>`
     : missing ? html`<p class="empty">지금은 AI 답을 불러오지 못했어요. 리콜 대상 확인은 지금도 돼요.</p>${pairLinks()}`
       : html`<p class="empty">이번 주에는 공지와 짝이 맞는 모델을 찾지 못했어요.</p>`}
 ${missing > 0 && recalled.length > 0 && html`<p class="note">질문 ${missing}개는 불러오지 못해 빠졌어요.</p>`}
-</section>`;
+${late && recalled.length > 0 && html`<p class="note">지난 주 답 일부를 지금 불러오지 못해, 모두 받은 주만 셌어요.</p>`}
+</section>
+<p class="or">AI에게 따로 받은 답이 있나요? <a href="/read">그 답에서 리콜 공지 찾기</a></p>`;
 }
 
 const noticeItem = (n) => html`<li>${out(n.url, `${n.brand && !n.item.includes(n.brand) ? `${n.brand} ` : ''}${n.item}`)}<br><span class="fine">${n.model && `모델 ${n.model.slice(0, 80)}, `}${day(n.announced)} 공지</span></li>`;

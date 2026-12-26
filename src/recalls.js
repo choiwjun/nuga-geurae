@@ -45,7 +45,7 @@ export function findPair(text, pair) {
     const around = text.slice(Math.max(0, m.index - NEAR), end + NEAR);
     if (!brand.test(around)) continue;
     const after = text.slice(end, end + 12);
-    const other = pair.lookalikes.find((l) => new RegExp(`^[\\s-]*(?:${l.after})`, 'i').test(after));
+    const other = pair.lookalikes.find((l) => new RegExp(`^[\\s(-]*(?:${l.after})`, 'i').test(after));
     if (other) similar.add(other.name);
     else said = true;
   }

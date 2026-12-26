@@ -5,7 +5,8 @@ import { checkItem } from './check.js';
 import { find } from './find.js';
 import { MAX_CHARS, SAMPLE, readPasted } from './pasted.js';
 import { pairs } from './recalls.js';
-import { compareWeeks, weeksBefore } from './weeks.js';
+import { countSources } from './sources.js';
+import { compareWeeks, weeksAfterNotice, weeksBefore } from './weeks.js';
 import * as view from './views.js';
 
 const questions = JSON.parse(await readFile(new URL('../data/questions.json', import.meta.url), 'utf8'));
@@ -48,10 +49,10 @@ export function createApp(api = createClient()) {
   /** 첫 화면과 모델 화면이 함께 보는 질문들. 안 되는 질문은 빼고 센다. */
   async function watched() {
     const got = await Promise.allSettled(questions.watch.map((slug) => api.results(slug)));
-    const answers = got.filter((g) => g.status === 'fulfilled').map((g) => readAnswer(g.value.data));
-    const week = answers.map((a) => a.week).sort().at(-1) ?? null;
-    const current = answers.filter((a) => a.week === week);
-    return { recalled: recalledAcross(current), week, asked: current.length, missing: questions.watch.length - current.length };
+    const loaded = got.filter((g) => g.status === 'fulfilled').map((g) => g.value.data);
+    const week = loaded.map((d) => d.week_start).sort().at(-1) ?? null;
+    const results = loaded.filter((d) => d.week_start === week);
+    return { recalled: recalledAcross(results.map(readAnswer)), week, results, missing: questions.watch.length - results.length };
   }
 
   /** 같은 질문의 지난 세 주 답과 견준 것. 못 불러온 주는 missing으로 센다. */
@@ -67,10 +68,19 @@ export function createApp(api = createClient()) {
 
   const pages = {
     async home() {
+      const { recalled, week, results, missing } = await watched();
+      const past = await Promise.all(results.map(compared));
+      const trends = past.map((p) => p.trend);
+      const late = past.some((p) => p.missing > 0);
       return {
-        title: 'AI가 권한 그 제품, 리콜된 적 있나? | 누가 그래',
-        description: 'AI가 추천한 유모차, 카시트, 보조배터리, 전동킥보드 모델에 정부 리콜 공지가 있는지 보고, 라벨 번호로 내 물건이 대상인지 확인하세요.',
-        body: view.home({ ...(await watched()), examples: questions.examples }),
+        title: '리콜된 뒤에도 AI가 권한 모델, 근거 글은 누가 썼나? | 누가 그래',
+        description: '정부 리콜 공지가 있는 유모차, 카시트, 보조배터리, 전동킥보드를 AI가 공지 뒤에도 몇 주나 말했는지, 그 답의 근거 글이 파는 곳 글인지 수수료를 받은 글인지 보여 줘요.',
+        partial: late,
+        body: view.home({
+          recalled: recalled.map((r) => ({ ...r, after: weeksAfterNotice(r.pair, trends), cited: countSources(r.sources) })),
+          cited: countSources(recalled.flatMap((r) => r.sources)),
+          week, asked: results.length, missing, late, examples: questions.examples,
+        }),
       };
     },
     async find(url) {
@@ -143,7 +153,7 @@ export function createApp(api = createClient()) {
 
   function sitemap(base) {
     const slugs = new Set([...questions.examples.map((e) => e.slug), ...questions.watch]);
-    const paths = ['/', '/read', '/about', ...pairs.map((p) => `/m/${p.id}`), ...[...slugs].map((s) => `/q/${s}`)];
+    const paths = ['/', ...[...slugs].map((s) => `/q/${s}`), ...pairs.map((p) => `/m/${p.id}`), '/about', '/read'];
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `<url><loc>${base}${p}</loc></url>`).join('\n')}\n</urlset>\n`;
   }
 
