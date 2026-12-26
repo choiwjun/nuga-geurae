@@ -1,7 +1,7 @@
 {
   "name": "nuga-geurae",
   "version": "0.1.0",
-  "description": "AI가 권한 모델에 정부 리콜 공지가 있는지, 내 물건이 그 대상인지 결제 전에 확인하는 웹 도구",
+  "description": "리콜 공지가 나온 뒤에도 AI가 권하는 모델과, 그 답이 근거로 든 글을 누가 썼는지 보여 주는 웹 도구",
   "type": "module",
   "private": true,
   "license": "MIT",
