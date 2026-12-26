@@ -3,21 +3,11 @@
 //   npm run check:data              전부
 //   npm run check:data -- recalls   공지 내용만 (disclosures: 인용한 글만, dates: 공표일만, contacts: 문의처만. 전부는 몇 분 걸림)
 import { readFileSync } from 'node:fs';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { parseCsv } from '../src/csv.js';
 import { allowed } from '../src/robots.js';
+import { AGENT, flat, get, open, readable, robotsFor } from './open.js';
 
-const AGENT = 'nuga-geurae-check';
 const read = (name) => parseCsv(readFileSync(new URL(`../data/${name}.csv`, import.meta.url), 'utf8'));
-const once = (url, ms) => fetch(url, { headers: { 'User-Agent': `Mozilla/5.0 (compatible; ${AGENT})` }, signal: AbortSignal.timeout(ms) });
-// 연결이 끊기면 3초 쉬고 한 번만 더 연다. 글이 바뀐 것과 잠깐 끊긴 것을 헷갈리지 않으려는 것
-const get = (url, ms = 20e3) => once(url, ms).catch(() => sleep(3e3).then(() => once(url, ms)));
-
-const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”' };
-const flat = (html) => html
-  .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '').replace(/<[^>]*>/g, '')
-  .replace(/&(#x?[\da-f]+|\w+);/gi, (all, e) => (e[0] === '#' ? String.fromCodePoint(Number(e[1].toLowerCase() === 'x' ? `0${e.slice(1)}` : e.slice(1))) : entities[e] ?? all))
-  .normalize('NFKC').replace(/\s+/g, '');
 
 // 전화번호는 옮기지 않고 '(전화는 공지 참고)'로 바꿔 두었으므로 그 앞뒤만 견준다
 const has = (page, value) => value.split('(전화는 공지 참고)').every((part) => page.includes(flat(part)));
@@ -31,33 +21,12 @@ const checks = {
     : (/수수료를(제공|지급)?받|원고료를|제품을(제공|협찬)받|earn(a|an)?(affiliate)?commission/i.test(page) ? ['안내 문장이 보임'] : [])),
 };
 
-const robots = new Map();
-const robotsFor = (origin) => {
-  if (!robots.has(origin)) {
-    robots.set(origin, get(`${origin}/robots.txt`).then(async (r) => (r.ok ? r.text() : r.status < 500 ? '' : null)).catch(() => null));
-  }
-  return robots.get(origin);
-};
-
-// 네이버 블로그의 PC 주소는 틀만 주므로 본문이 있는 모바일 주소를 읽는다
-function readable(address) {
-  const url = new URL(address);
-  if (url.hostname !== 'blog.naver.com') return url;
-  const id = url.searchParams.get('blogId');
-  return new URL(id ? `/${id}/${url.searchParams.get('logNo')}` : url.pathname, 'https://m.blog.naver.com');
-}
-
 async function checkRow(name, row) {
-  const url = readable(row.url);
-  const rules = await robotsFor(url.origin);
-  if (rules === null) return ['robots.txt 못 읽음', row];
-  if (!allowed(rules, AGENT, url.pathname + url.search)) return ['robots.txt가 막음', row];
-  try {
-    const res = await get(url);
-    if (!res.ok) return [`열리지 않음 ${res.status}`, row];
-    const diff = checks[name](row, flat(await res.text()));
-    return diff.length ? ['다름', row, diff.join(', ')] : ['맞음', row];
-  } catch (e) { return ['열리지 않음', row, e.name]; }
+  const { html, why } = await open(row.url);
+  if (row.disclosure === 'closed') return why ? ['여전히 못 엶', row, why] : ['이제 열림', row];
+  if (why) return [why, row];
+  const diff = checks[name](row, flat(html));
+  return diff.length ? ['다름', row, diff.join(', ')] : ['맞음', row];
 }
 
 // 공지 목록을 공표일로 찾아 그날 나온 공지 번호를 모은다

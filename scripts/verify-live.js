@@ -21,7 +21,7 @@ same('AI 수', a.asked, raw.responses.length);
 raw.responses.forEach((r, i) => {
   const app = a.ais[i];
   same(`${app.ai} 인용 수`, app.seen, r.citations.length);
-  same(`${app.ai} 인용 합`, app.seller + app.commission + app.checkedNone + app.notChecked, r.citations.length);
+  same(`${app.ai} 인용 합`, app.seller + app.commission + app.checkedNone + app.notOpened + app.notChecked, r.citations.length);
   const ranked = r.entities.filter((e) => e.rank !== null);
   if (ranked.length) same(`${app.ai} 첫 이름`, app.first[0].slug, ranked.reduce((x, y) => (y.rank < x.rank ? y : x)).slug);
 });

@@ -15,6 +15,9 @@ const PAGES = [
   ['첫 화면, 저장한 물건 2개', '/', [{ id: 'stokke-yoyo3', name: '스토케 요요3', week: '2026-12-13', notices: ['10020829'], result: 'outside' }, { name: '보조배터리', week: null, notices: [] }]],
   ['질문', `/q/${slug}`],
   ['모델, 번호를 적은 뒤', '/m/stokke-yoyo3?v=142AA0062238'],
+  ['종류', '/k/strollers'],
+  ['브랜드', '/b/stokke'],
+  ['라벨', '/label?m=stokke-yoyo3'],
   ['찾기', `/find?q=${encodeURIComponent('유모차')}`],
   ['만든 방법', '/about'],
 ];
@@ -58,7 +61,8 @@ function measure() {
     const under = ground(el), value = ratio(over(rgba(getComputedStyle(el).color), under), under);
     if (!low || value < low.value) low = { value, text: walker.currentNode.data.trim().slice(0, 24) };
   }
-  const controls = [...document.querySelectorAll('button, input, select, summary')].filter(shown).map((el) => ({ h: el.getBoundingClientRect().height, text: (el.textContent || el.name).trim().slice(0, 20) }));
+  // 사진 고르는 칸은 감춰져 있고 그 이름표가 단추다
+  const controls = [...document.querySelectorAll('button, input:not([type=file]), label[for=photo], select, summary')].filter(shown).map((el) => ({ h: el.getBoundingClientRect().height, text: (el.textContent || el.name).trim().slice(0, 20) }));
   const small = controls.sort((a, b) => a.h - b.h)[0];
   const width = document.documentElement.clientWidth;
   const wide = [...document.body.querySelectorAll('*')].filter((el) => shown(el) && el.getBoundingClientRect().right > width + 0.5).map((el) => `${el.tagName}.${el.className}`).slice(0, 3);
