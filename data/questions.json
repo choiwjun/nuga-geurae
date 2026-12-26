@@ -6,6 +6,12 @@
     { "label": "전동킥보드", "slug": "vehicles-micromobility-best-general-2" },
     { "label": "부모님 선물", "slug": "products-best-general-2" }
   ],
+  "byKind": {
+    "유모차": "baby-strollers-best-strollers",
+    "카시트": "baby-strollers-best-car-seats",
+    "보조배터리": "power-banks-ko",
+    "전동킥보드·전기자전거": "vehicles-micromobility-best-general-2"
+  },
   "watch": [
     "baby-strollers-best-strollers",
     "lightweight-strollers-travel-ko",
