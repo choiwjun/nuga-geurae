@@ -82,3 +82,8 @@ footer { padding-top: 20px; padding-bottom: 48px; border-top: 1px solid var(--li
 .skip:focus { left: 12px; top: 12px; padding: 8px 12px; background: var(--bg); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (min-width: 560px) { .facts div { display: grid; grid-template-columns: 110px 1fr; } }
+button.plain { height: 44px; padding: 0; margin-right: 18px; font-weight: 400; color: inherit; background: none; text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
+.mine { margin: 0 0 36px; }
+.mine .new { color: var(--mark); }
+.save { margin-top: 10px; }
+p:has(+ [data-save][hidden]) { display: none; }
