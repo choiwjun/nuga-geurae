@@ -3,6 +3,7 @@ import { createClient } from './genrank.js';
 import { readAnswer, recalledAcross } from './answer.js';
 import { checkItem } from './check.js';
 import { find } from './find.js';
+import { MAX_CHARS, SAMPLE, readPasted } from './pasted.js';
 import { pairs } from './recalls.js';
 import { compareWeeks, weeksBefore } from './weeks.js';
 import * as view from './views.js';
@@ -20,6 +21,18 @@ const HEADERS = {
 };
 
 const PAST_WAIT_MS = 3e3; // 지난 주 답은 덤이라 이만큼만 기다린다. 늦게 온 답은 다음 화면에 쓴다
+
+/** 붙여 넣은 글. 한글 한 글자는 주소 방식으로 9바이트라 그만큼 받고, 넘으면 null이다. */
+async function pastedText(req) {
+  const parts = [];
+  let size = 0;
+  for await (const part of req) {
+    size += part.length;
+    if (size > MAX_CHARS * 9 + 1000) return null;
+    parts.push(part);
+  }
+  return (new URLSearchParams(Buffer.concat(parts).toString('utf8')).get('answer') ?? '').trim().slice(0, MAX_CHARS);
+}
 
 /** 사람이 적은 라벨 번호나 산 날짜 */
 const asked = (url) => url.searchParams.get('v')?.trim().slice(0, 60) || null;
@@ -102,6 +115,16 @@ export function createApp(api = createClient()) {
         body: view.modelPage({ pair, said: recalled.find((r) => r.pair.id === id), week, value, result: checkItem(pair.check, value) }),
       };
     },
+    async read(text, sample) {
+      const read = text ? readPasted(text) : null;
+      const next = (read?.kinds ?? []).filter((k) => questions.byKind[k]).map((kind) => ({ kind, slug: questions.byKind[kind] }));
+      return {
+        title: 'AI 답 붙여 넣고 리콜 공지 찾기 | 누가 그래',
+        description: 'ChatGPT, Gemini, 클로드에게 받은 추천 답을 붙여 넣으면 그 모델에 정부 리콜 공지가 있는지 찾아 드려요.',
+        path: '/read',
+        body: view.pastePage({ text, sample, result: read && { read, next, ...(read.recalled.length ? await watched() : { recalled: [], week: null }) } }),
+      };
+    },
     async about() {
       return { title: '방법과 자료 | 누가 그래', description: 'AI 답과 리콜 공지를 어떻게 맞춰 보는지, 자료를 어디서 언제 가져왔는지 적었어요.', body: view.about() };
     },
@@ -112,6 +135,7 @@ export function createApp(api = createClient()) {
     if (url.pathname === '/') return pages.home();
     if (url.pathname === '/find') return pages.find(url);
     if (url.pathname === '/about') return pages.about();
+    if (url.pathname === '/read') return url.searchParams.has('sample') ? pages.read(SAMPLE, true) : pages.read();
     if (kind === 'q' && id && extra === undefined) return pages.question(id, url);
     if (kind === 'm' && id && extra === undefined) return pages.model(id, url);
     return null;
@@ -119,7 +143,7 @@ export function createApp(api = createClient()) {
 
   function sitemap(base) {
     const slugs = new Set([...questions.examples.map((e) => e.slug), ...questions.watch]);
-    const paths = ['/', '/about', ...pairs.map((p) => `/m/${p.id}`), ...[...slugs].map((s) => `/q/${s}`)];
+    const paths = ['/', '/read', '/about', ...pairs.map((p) => `/m/${p.id}`), ...[...slugs].map((s) => `/q/${s}`)];
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `<url><loc>${base}${p}</loc></url>`).join('\n')}\n</urlset>\n`;
   }
 
@@ -132,11 +156,18 @@ export function createApp(api = createClient()) {
     const page = (status, p, extra) => send(status, 'text/html; charset=utf-8', view.layout({ base, path: '/', ...p }), extra);
     const sorry = (status, heading, text, extra) => page(status, { title: `${heading} | 누가 그래`, description: text, noindex: true, body: view.problem({ heading, text, models: status === 503 }) }, { 'Cache-Control': 'no-store', ...extra });
 
-    if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain; charset=utf-8', 'GET만 받아요.', { Allow: 'GET, HEAD' });
     let url;
     try { url = new URL(req.url, 'http://local'); } catch { return sorry(400, '주소를 읽지 못했어요', '주소를 다시 확인해 주세요.'); }
 
+    const pasting = req.method === 'POST' && url.pathname === '/read';
+    if (!pasting && req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain; charset=utf-8', 'GET만 받아요.', { Allow: url.pathname === '/read' ? 'GET, HEAD, POST' : 'GET, HEAD' });
+
     try {
+      if (pasting) {
+        const text = await pastedText(req);
+        if (text === null) return sorry(413, '글이 너무 길어요', `${MAX_CHARS.toLocaleString('ko')}자까지 읽을 수 있어요. 모델 이름이 있는 부분만 붙여 넣어 주세요.`, { Connection: 'close' });
+        return page(200, await pages.read(text), { 'Cache-Control': 'private, no-store' });
+      }
       if (url.pathname === '/healthz') return send(200, 'text/plain', 'ok', { 'Cache-Control': 'no-store' });
       if (url.pathname === '/robots.txt') return send(200, 'text/plain; charset=utf-8', `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
       if (url.pathname === '/sitemap.xml') return send(200, 'application/xml; charset=utf-8', sitemap(base));
