@@ -4,7 +4,7 @@
     "preview": {}
   },
   "deploy": {
-    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint src/main.js",
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint src/main.js --no-trace",
     "output_directory": ".amplify"
   }
 }

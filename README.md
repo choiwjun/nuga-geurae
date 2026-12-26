@@ -7,7 +7,7 @@ AI에게 유모차나 전동킥보드를 추천받으면, 이미 리콜 공지�
 2026-12-20 주에 질문 9개의 답에서 센 값입니다.
 
 - 리콜 공지가 있는 모델 10개가 답에 나왔습니다. 그중 6개는 공지 뒤 최근 4주 내내 나왔습니다.
-- 그 답들이 근거로 든 글은 102개입니다. 파는 곳이나 만든 회사가 쓴 글이 30개, 수수료나 협찬을 받았다고 적은 글이 8개입니다. 40개는 아직 확인하지 않았습니다.
+- 그 답들이 근거로 든 글은 102개입니다. 파는 곳이나 만든 회사가 쓴 글이 30개, 수수료나 협찬을 받았다고 적은 글이 24개입니다. 10개는 그 사이트가 막혀 열어 보지 못했습니다.
 
 이 숫자는 첫 화면에 있고, 새 주 답이 나오면 다시 셉니다.
 
@@ -15,7 +15,7 @@ AI에게 유모차나 전동킥보드를 추천받으면, 이미 리콜 공지�
 
 1. 첫 화면에서 모델마다 '공지 뒤 4주 중 몇 주'와 '근거 글 중 파는 곳, 수수료 안내'의 수를 봅니다.
 2. '근거 글 보기'를 누르면 어느 AI가 어떤 글을 근거로 들었는지, 그 글을 누가 썼는지 하나씩 나옵니다.
-3. 라벨 번호나 산 날짜를 적으면 내 물건이 공지의 대상 범위에 드는지, 대상이면 무엇을 할지와 문의처가 나옵니다.
+3. 라벨 번호나 산 날짜를 적으면 내 물건이 공지의 대상 범위에 드는지, 대상이면 무엇을 할지와 문의처가 나옵니다. 번호가 작아 옮겨 적기 어려우면 [라벨 사진](https://preview-uiyj--nuga-geurae.amplify.app/label)에서 읽습니다. 사진은 기기 밖으로 나가지 않습니다.
 4. 중고로 산다면 바로 아래에서 판매자에게 물어볼 문장을 복사합니다.
 5. '내 물건으로 저장'을 누르면 첫 화면 맨 위에 남습니다. 새 주에 그 모델이 또 AI 답에 나오거나 새 공지가 생기면 표시합니다. 저장한 것은 그 브라우저에만 있습니다.
 
@@ -25,7 +25,7 @@ AI에게 따로 받은 답이 있으면 [붙여 넣어서](https://preview-uiyj-
 
 써 보기: https://preview-uiyj--nuga-geurae.amplify.app (로그인 없음)
 
-시연 영상(1분 8초): https://youtu.be/xZgbLz9ZBPE
+시연 영상(1분 8초, 공개 주소에서 찍음): https://youtu.be/sjV8arOEWug
 
 휴대폰 화면: 폭 320~1280px 여섯 가지에서 가로 넘침 0px, 가장 낮은 글자 대비 5.94 대 1 ([잰 값](docs/phone.md), [화면 그림](docs/screens.png))
 
@@ -33,12 +33,12 @@ AI에게 따로 받은 답이 있으면 [붙여 넣어서](https://preview-uiyj-
 
 | 항목 | 화면 | 내용 | 코드 |
 |---|---|---|---|
-| 독창성 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/) | 리콜 공지 뒤에도 AI가 그 모델을 몇 주나 말했는지와, 그 답의 근거 글을 쓴 곳 | `src/weeks.js`, `src/sources.js` |
+| 독창성 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/) | 리콜 공지 뒤에도 AI가 그 모델을 몇 주나 말했는지와, 그 답의 근거 글을 쓴 곳. 같은 모델이라도 내 라벨 번호에 따라 결과가 다름 | `src/weeks.js`, `src/sources.js`, `src/check.js` |
 | 데이터의 새 쓰임 | [여행용 경량 유모차 질문](https://preview-uiyj--nuga-geurae.amplify.app/q/lightweight-strollers-travel-ko) | GenRank의 AI 답을 정부 리콜 공지, 근거 글의 수수료 안내와 이음 | `src/recalls.js`, `data/pairs.json`, `data/disclosures.csv` |
 | 사용자와 문제 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/)의 '내 물건' | 사기 전이나 중고 거래 전에 열고, 저장한 물건에 새 소식이 있으면 다시 봄 | `public/mine.js` |
-| 핵심 기능 | [스토케 요요3](https://preview-uiyj--nuga-geurae.amplify.app/m/stokke-yoyo3) | 라벨 번호를 적으면 대상인지, 할 일, 문의처, 판매자에게 물을 문장이 나옴 | `src/check.js`, `public/app.js` |
+| 핵심 기능 | [스토케 요요3](https://preview-uiyj--nuga-geurae.amplify.app/m/stokke-yoyo3), [라벨 비추기](https://preview-uiyj--nuga-geurae.amplify.app/label?m=stokke-yoyo3) | 라벨 번호를 적거나 사진에서 읽으면 대상인지, 할 일, 문의처, 판매자에게 물을 문장이 나옴 | `src/check.js`, `public/label.js`, `public/label-reader.js` |
 | 디자인과 만듦새 | [화면 그림](docs/screens.png), [잰 값](docs/phone.md) | 폭 여섯 가지의 가로 넘침과 글자 대비 | `public/style.css`, `scripts/measure-phone.js` |
-| 검색 노출 | [sitemap.xml](https://preview-uiyj--nuga-geurae.amplify.app/sitemap.xml) | 질문과 모델마다 주소, 제목, 설명, 미리보기 그림. 본문은 첫 HTML에 있음 | `src/views.js`, `src/server.js`, `public/og/` |
+| 검색 노출 | [sitemap.xml](https://preview-uiyj--nuga-geurae.amplify.app/sitemap.xml) | 질문 11개, 모델 10개, [물건 종류](https://preview-uiyj--nuga-geurae.amplify.app/k/strollers) 5개, [브랜드](https://preview-uiyj--nuga-geurae.amplify.app/b/stokke) 10개마다 주소, 제목, 설명, 미리보기 그림. 본문은 첫 HTML에 있음 | `src/views.js`, `src/shelves.js`, `src/server.js`, `public/og/` |
 | GenRank.com 연결 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/)의 모델 카드 | 카드마다 GenRank 질문과 브랜드 링크, 측정한 주 | `src/views.js` |
 | 안정성 | [만든 방법](https://preview-uiyj--nuga-geurae.amplify.app/about) | API가 늦거나 멈추면 저장해 둔 값을 보여 주고 그렇다고 적음 | `src/genrank.js`, `test/server.test.js`, `test/mine.test.js` |
 
@@ -83,31 +83,41 @@ GENRANK_API_KEY=내_키 npm run verify:live
 - **최근 4주 견주기** (`src/weeks.js`): 리콜 공지가 있는 모델이 주마다 AI 몇 곳의 답에 나왔는지, 4주 내내 나온 이름과 이번 주에 새로 나온 이름이 무엇인지 셉니다. 묻는 AI가 주마다 달라서 이번 주에도 물은 AI의 답만 견줍니다. 첫 화면의 '공지 뒤 4주 중 몇 주'는 공지일보다 늦게 시작한 주만 셉니다. 한 모델이 여러 질문에 나오면 그 질문을 모두 잰 주만 셉니다.
 - **붙여 넣은 답** (`src/pasted.js`): 위와 같은 규칙으로 모델 이름을 찾습니다. 여기에 공지에 적힌 모델 번호가 글자 그대로 있는지도 봅니다. 답에 붙은 글 주소는 열어 보지 않고, 이미 확인해 둔 글인지만 견줍니다. 답은 20,000자까지 받고, 저장하거나 기록에 남기지 않습니다.
 - **대상 확인** (`src/check.js`): 공지에 적힌 일련번호, 인증번호, 구입일 범위를 그대로 계산합니다. 읽을 수 없는 값에는 '판단할 수 없어요'라고 답합니다.
-- **인용한 글** (`src/sources.js`): 파는 곳인지, 수수료를 받는다고 적었는지, 블로그인지 언론사인지처럼 쓴 곳이 어디인지 나눕니다. 열어 보지 않은 글은 '아직 확인하지 않은 글'로 둡니다. 첫 화면에서는 같은 글이 여러 답에 나와도 한 번만 셉니다. 근거 글은 답 전체에 붙은 것이라 그 모델 이야기가 없는 글도 있습니다.
+- **인용한 글** (`src/sources.js`): 파는 곳인지, 수수료를 받는다고 적었는지, 블로그인지 언론사인지처럼 쓴 곳이 어디인지 나눕니다. 열려고 했지만 사이트가 막아 못 본 글은 '열어 보지 못한 글', 아직 열어 보지 않은 새 글은 '확인하지 않은 글'로 둡니다. 첫 화면에서는 같은 글이 여러 답에 나와도 한 번만 셉니다. 근거 글은 답 전체에 붙은 것이라 그 모델 이야기가 없는 글도 있습니다.
 
-실행 중에는 AI를 부르지 않습니다. 모두 정해 둔 규칙입니다.
+실행 중에는 AI에게 묻지 않습니다. 맞춰 보기와 판정은 모두 정해 둔 규칙입니다. 라벨 사진에서 글자를 읽을 때만 아래의 공개 글자 모델을 브라우저 안에서 씁니다.
+
+## 라벨 비추기
+
+[라벨 비추기](https://preview-uiyj--nuga-geurae.amplify.app/label)는 라벨 사진에서 번호를 찾아 칸에 넣어 줍니다.
+
+- **사진은 기기 밖으로 안 나갑니다.** 글자 모델을 브라우저가 내려받아 그 안에서 읽습니다. 사진을 고른 뒤 나간 요청을 모두 적어 보니 이 주소에서 파일을 받는 요청뿐이었고, 내용을 실어 보낸 요청은 0개였습니다. 라벨 화면의 보안 머리글도 다른 주소로 보내는 것을 막습니다.
+- **읽은 번호로 바로 판정하지 않습니다.** 읽은 줄의 사진 조각과 글자를 나란히 보여 주고, 번호를 고르면 칸에 들어갑니다. 고쳐 적은 뒤 단추를 눌러야 판정합니다. 못 읽으면 손으로 적는 칸으로 이어집니다.
+- **잰 값:** 공개된 라벨 사진 10장에서 모델·일련번호·날짜를 모두 맞게 읽은 것은 8장입니다. 틀린 2장은 한 글자씩 잘못 읽었습니다(103X306B를 103X3068로, 160115LG를 160115L0으로). 2026-12-26에 리눅스 서버의 Chrome 159(headless, 휴대폰 화면 흉내, 폭 390px)로 쟀습니다. 실제 휴대폰에서는 재지 못했습니다. 사진은 남의 것이라 저장소에 없습니다.
+- **처음 한 번은 20MB쯤 받습니다.** 화면에 크기를 먼저 적고, 사진을 골라야 받기 시작합니다. 읽는 데는 이 서버에서 한 장에 6~28초 걸렸습니다.
 
 ## 자료
 
 | 파일 | 내용 | 확인한 날 |
 |---|---|---|
 | `data/recalls.csv` | [제품안전정보센터](https://www.safetykorea.kr/recall/recallBoard) 국내 리콜 공지 212건 (유모차, 카시트, 보조배터리, 아기침대, 전기·온수매트, 전동킥보드·전기자전거) | 2026-12-26 |
-| `data/disclosures.csv` | AI가 인용한 글 222개를 열어 수수료·협찬 안내 문장을 찾은 결과 | 파일에 적음 |
+| `data/disclosures.csv` | AI가 인용한 글 262개의 수수료·협찬 안내 문장을 찾은 결과. 열린 글 252개, 못 연 글 10개 | 파일에 적음 |
 | `data/pairs.json` | AI가 말한 모델과 공지의 짝 10개와 공지에 적힌 문의처. 공지 원문과 하나씩 대조해 고정 | 공지 번호를 파일에 적음 |
 
 ### 모은 방법
 
 - **리콜 공지:** 제품안전정보센터의 공개 화면만 읽었습니다. 공표일은 [공지 목록](https://www.safetykorea.kr/recall/recallBoard)에서, 모델·업체·결함·할 일은 공지마다 있는 상세 화면에서 옮겼고, 줄마다 그 화면 주소를 적었습니다. 전화번호가 든 한 건은 번호를 빼고 '(전화는 공지 참고)'로 적었습니다. 이 사이트의 robots.txt는 모든 수집을 허용합니다(2026-12-23 확인).
 - **인용한 글의 수수료 안내:** GenRank API가 준 인용 주소를 열어 '수수료를 제공받습니다' 같은 안내 문장이 있는지만 봤습니다. 그림 속 글자는 읽지 않았습니다. 네이버 블로그는 본문이 있는 모바일 주소를 읽었습니다. 저장한 것은 주소, 찾음/못 찾음, 안내 문장 한 줄, 날짜뿐입니다. 글 본문은 저장하지 않습니다.
-- **막은 곳은 열지 않습니다:** 글을 열기 전에 그 사이트의 robots.txt를 읽습니다. 2026-12-24에 새 글을 볼 때 이 확인을 막은 주소 9개는 열지 않았고, 화면에는 '아직 확인하지 않은 글'로 나옵니다. 자료에 있는 222개 주소(사이트 110곳) 중에는 막은 곳이 없습니다.
-- **다시 확인하기:** `npm run check:data`가 robots.txt를 먼저 읽은 뒤 두 파일을 원문과 다시 견줍니다. 한 사이트에는 한 번에 요청을 두 개까지만 보냅니다. 연결이 끊기면 한 번만 더 엽니다. 2026-12-26에 돌렸을 때 글 222개, 리콜 공지 212건의 내용과 공표일, 문의처 9곳이 모두 원문과 같았습니다. 일부만 볼 때는 `npm run check:data -- contacts`처럼 적습니다(`recalls`, `disclosures`, `dates`, `contacts`).
+- **막은 곳은 열지 않습니다:** 글을 열기 전에 그 사이트의 robots.txt를 읽습니다. 막은 주소는 열지 않고, 열었는데 거절하거나 끊는 곳은 돌아가려 하지 않습니다. 262개 주소(사이트 127곳) 중 이렇게 못 연 글이 10개이고, 까닭을 파일의 `quote` 칸에 적었습니다. 화면에는 '열어 보지 못한 글'로 따로 셉니다.
+- **다시 확인하기:** `npm run check:data`가 robots.txt를 먼저 읽은 뒤 두 파일을 원문과 다시 견줍니다. 한 사이트에는 한 번에 요청을 두 개까지만 보냅니다. 연결이 끊기면 한 번만 더 엽니다. 2026-12-26에 돌렸을 때 열린 글 252개, 리콜 공지 212건의 내용과 공표일, 문의처 9곳이 모두 원문과 같았고, 못 연 글 10개는 그때도 열리지 않았습니다. 일부만 볼 때는 `npm run check:data -- contacts`처럼 적습니다(`recalls`, `disclosures`, `dates`, `contacts`).
 
 GenRank 응답은 저장소에 넣지 않았습니다. 테스트는 직접 지어낸 답으로 돕니다.
 
 ## 검사
 
 - `npm test`: 대상 범위의 경계 숫자, 비슷한 이름, 링크 속 글자, API 중단과 한도 초과, 이스케이프, 내 물건 저장과 새 소식 표시를 봅니다.
-- `npm run measure:phone`: Chrome으로 화면 6개를 폭 6가지로 열어 가로 넘침, 글자 대비, 단추 높이를 잽니다. `CHROME`에 실행 파일 경로를 적습니다.
+- `npm run measure:phone`: Chrome으로 화면 9개를 폭 6가지로 열어 가로 넘침, 글자 대비, 단추 높이를 잽니다. `CHROME`에 실행 파일 경로를 적습니다.
+- `npm run check:sources`: 이번 주 답이 새로 든 글 가운데 아직 확인하지 않은 것을 찾아 안내 문장이 있는지 봅니다. API 키가 필요합니다.
 - `npm run check:data`: 리콜 공지, 문의처, 수수료 안내 자료를 원문과 다시 견줍니다. 키가 필요 없고, 원문 사이트에 접속합니다.
 - `npm run verify:live`: 진짜 API로 질문 하나를 받아 앱의 계산을 다른 방법으로 다시 세고, 최근 4주 계산은 GenRank가 따로 주는 주별 기록과 견줘 `통과`나 `불일치`를 찍습니다.
 
@@ -127,8 +137,8 @@ GenRank 응답은 저장소에 넣지 않았습니다. 테스트는 직접 지�
 
 ## 만든 도구
 
-기획, 코드, 문장, 공지 대조에 Claude(Claude Code, OpenBot)를 썼습니다. 외부 라이브러리는 쓰지 않았습니다. 공유 미리보기 그림(`public/og/`)은 [Pretendard](https://github.com/orioncactus/pretendard)(OFL) 글꼴로 직접 그렸습니다. 받아 온 사진이나 그림은 없습니다.
+기획, 코드, 문장, 공지 대조에 Claude(Claude Code, OpenBot)를 썼습니다. 서버는 외부 라이브러리 없이 돕니다. 라벨 사진 읽기에만 [onnxruntime-web](https://www.npmjs.com/package/onnxruntime-web) 1.31.1(MIT)과 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)의 PP-OCRv4 글자 모델(Apache-2.0)을 쓰고, 이 주소에서 함께 내보냅니다([출처와 허가 조건](public/label/NOTICE.txt)). 공유 미리보기 그림(`public/og/`)은 [Pretendard](https://github.com/orioncactus/pretendard)(OFL) 글꼴로 직접 그렸습니다. 견본 라벨 그림도 직접 그렸습니다. 받아 온 사진이나 그림은 없습니다.
 
 ## 라이선스
 
-코드는 [MIT](LICENSE)입니다. 리콜 공지와 GenRank 자료의 권리는 각 출처에 있습니다.
+코드는 [MIT](LICENSE)입니다. `public/label/`의 글자 모델과 실행 프로그램은 각자의 허가 조건을 따릅니다([NOTICE](public/label/NOTICE.txt)). 리콜 공지와 GenRank 자료의 권리는 각 출처에 있습니다.
