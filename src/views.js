@@ -3,11 +3,11 @@ import { createHash } from 'node:crypto';
 import { html, safeUrl } from './html.js';
 import { MAX_CHARS } from './pasted.js';
 import { GROUP_LABEL } from './sources.js';
-import { NOTICES_CHECKED_ON, OFFICIAL_SEARCH, notices, pairs } from './recalls.js';
+import { NOTICES_CHECKED_ON, OFFICIAL_SEARCH, notices, noticesAbout, pairs } from './recalls.js';
 
 // 파일이 바뀌면 주소도 바뀌게 해, 브라우저가 지난 모양을 쓰지 않게 한다
 const file = (name) => `/${name}?${createHash('sha256').update(readFileSync(new URL(`../public/${name}`, import.meta.url))).digest('hex').slice(0, 8)}`;
-const CSS = file('style.css'), JS = file('app.js');
+const CSS = file('style.css'), JS = file('app.js'), MINE = file('mine.js');
 
 const GENRANK = 'https://www.genrank.com/ko-kr';
 const day = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
@@ -47,6 +47,7 @@ ${noindex ? html`<meta name="robots" content="noindex">` : html`<link rel="canon
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${CSS}">
 <script src="${JS}" defer></script>
+<script src="${MINE}" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">본문으로 가기</a>
@@ -71,13 +72,19 @@ const searchForm = (q = '') => html`
 /** 공지가 나온 뒤의 주가 둘은 되어야 '몇 주 중 몇 주'라고 적는다 */
 const afterNotice = ({ weeks, seen }) => weeks > 1 && `리콜 공지 뒤 최근 ${weeks}주 중 ${seen}주 답에 나왔어요`;
 
-const modelRow = ({ pair, ais, questions, after, cited }) => html`
+const shortWeek = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${m}월 ${d}일 주`; };
+
+/** 저장 단추. 저장하는 순간의 주와 공지 번호를 기준으로 적어 두고, 그 뒤에 달라진 것을 알려 준다. */
+const saveButton = ({ pair, name, week, known, result }) => html`<button class="plain" type="button" data-save data-id="${pair?.id ?? ''}" data-name="${pair?.name ?? name}" data-week="${week ?? ''}" data-notices="${(pair ? noticesAbout(pair) : known).join(',')}" data-result="${result ?? ''}" hidden>내 물건으로 저장</button>`;
+
+const modelRow = ({ pair, brand, ais, questions, after, cited }, week) => html`
 <li class="model">
 <a class="name" href="/m/${pair.id}">${pair.name}</a>
 ${RELATION[pair.relation] && html`<span class="tag">${RELATION[pair.relation]}</span>`}
+${brand && html`<span class="tag">${out(genrankName(brand.slug), `GenRank.com에서 ${brand.name} 보기`)}</span>`}
 <p>${afterNotice(after) && html`<b>${afterNotice(after)}</b><br>`}${cited.total ? html`근거 글 ${cited.total}개: <span class="n">파는 곳·만든 회사 ${cited.seller}</span> · <span class="n">수수료 안내 ${cited.commission}</span>${cited.notChecked > 0 && html` · <span class="n">확인 전 ${cited.notChecked}</span>`}` : '이 모델을 말한 답에는 근거 글이 없어요'}</p>
-<p class="fine">말한 AI: ${list(ais)}<br>질문: ${questions[0].text}${questions.length > 1 && ` 외 ${questions.length - 1}개`}<br>${day(pair.notice.announced)} 리콜 공지. ${pair.problem}</p>
-<p class="go"><a href="/q/${questions[0].slug}#${pair.id}">근거 글 보기</a><a href="/m/${pair.id}">내 물건이 대상인지 확인</a></p>
+<p class="fine">${shortWeek(week)}에 말한 AI: ${list(ais)}<br>질문: ${out(genrankQuestion(questions[0].slug), questions[0].text)}${questions.length > 1 && ` 외 ${questions.length - 1}개`} (출처: GenRank.com)<br>${day(pair.notice.announced)} 리콜 공지. ${pair.problem}</p>
+<p class="go"><a href="/q/${questions[0].slug}#${pair.id}">근거 글 보기</a><a href="/m/${pair.id}">내 물건이 대상인지 확인</a>${saveButton({ pair, week })}</p>
 </li>`;
 
 /** 첫 화면 맨 위의 두 숫자. 모두 이번에 받은 답에서 센 값이다. */
@@ -95,18 +102,20 @@ const fallbackNote = (at) => html`<p class="note">지금 GenRank에서 답이 �
 
 const pairLinks = () => html`<ul class="links">${pairs.map((p) => html`<li><a href="/m/${p.id}">${p.name}</a> <span class="tag">${p.kind}</span></li>`)}</ul>`;
 
-export function home({ recalled, cited, examples, week, missing, late, asked }) {
+export function home({ recalled, cited, examples, week, missing, late, savedAt, asked }) {
   return html`
+<section class="mine" id="mine" aria-label="내 물건" hidden></section>
 <h1>리콜된 뒤에도 AI가 권한 모델, <span class="line">근거 글은 누가 썼나?</span></h1>
 <p class="lead">AI 답에 나온 모델을 정부 리콜 공지와 맞춰 보고, 그 답이 근거로 든 글을 누가 썼는지 보여 줘요.</p>
 ${counted({ recalled, cited })}
 ${week && html`<p class="fine">${day(week)} 주에 GenRank가 AI에게 물은 유모차, 카시트, 보조배터리, 전동킥보드 질문 ${asked}개에서 셌어요. 같은 글은 한 번만 셌어요. ${out(GENRANK, '출처: GenRank.com')}</p>`}
+${savedAt && fallbackNote(savedAt)}
 ${searchForm()}
 <nav class="examples" aria-label="바로 보기">${examples.map((e) => html`<a href="/q/${e.slug}">${e.label}</a>`)}</nav>
 <section aria-labelledby="now">
 <h2 id="now">이번 주 AI가 말한 모델 중 리콜 공지가 있는 것</h2>
 ${recalled.length
-    ? html`<p class="fine">근거 글은 답 전체에 붙은 것이라 이 모델 얘기가 없는 글도 있어요.</p><ul class="models">${recalled.map(modelRow)}</ul>`
+    ? html`<p class="fine">근거 글은 답 전체에 붙은 것이라 이 모델 얘기가 없는 글도 있어요. 산 물건을 저장해 두면 이 화면 맨 위에 올려 두고, 새 주 답이나 새 공지가 나오면 거기에 표시해요.</p><ul class="models">${recalled.map((r) => modelRow(r, week))}</ul>`
     : missing ? html`<p class="empty">지금은 AI 답을 불러오지 못했어요. 리콜 대상 확인은 지금도 돼요.</p>${pairLinks()}`
       : html`<p class="empty">이번 주에는 공지와 짝이 맞는 모델을 찾지 못했어요.</p>`}
 ${missing > 0 && recalled.length > 0 && html`<p class="note">질문 ${missing}개는 불러오지 못해 빠졌어요.</p>`}
@@ -128,6 +137,8 @@ ${models.length > 0 && html`<section><h2>리콜 공지가 있는 모델</h2><ul 
 <p class="fine">${day(p.notice.announced)} 리콜 공지. ${p.problem}</p><p><a href="/m/${p.id}">내 물건이 대상인지 확인</a></p></li>`)}</ul></section>`}
 ${questions.length > 0 && html`<section><h2>AI에게 물어본 질문</h2><p class="fine">고르면 AI가 답에서 말한 모델과 리콜 공지를 맞춰 보여 줘요.</p><ul class="links">${questions.map((x) => html`<li><a href="/q/${x.slug}">${x.text}</a></li>`)}</ul><p class="fine">${categories.map((c, i) => html`${i > 0 && ', '}${out(genrankKind(c.key), `GenRank.com에서 ${c.name_ko} 보기`)}`)}</p></section>`}
 ${hits.length > 0 && html`<section><h2>이 말이 든 리콜 공지 ${hits.length}건</h2><ul class="notices">${hits.slice(0, 10).map(noticeItem)}</ul>${hits.length > 10 && html`<p class="fine">10건만 보여 줘요. 전체는 ${out(OFFICIAL_SEARCH, '공식 검색')}에서 볼 수 있어요.</p>`}</section>`}
+<p class="fine">저장해 두면 이 이름이 든 새 리콜 공지가 나올 때 첫 화면 맨 위에 표시해요.</p>
+${saveButton({ name: q, known: hits.map((n) => n.no) })}
 ${failed && html`<p class="note">지금 GenRank에 연결이 안 돼 AI 질문은 찾지 못했어요. 잠시 뒤 다시 해 보세요.</p>`}
 ${nothing && !failed && html`<div class="empty"><p>맞는 질문도, 모아 둔 공지도 찾지 못했어요. 공지가 없다는 뜻은 아니에요.</p><p>'유모차'처럼 물건 종류만 적어 보거나 ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 모델 이름으로 찾아보세요.</p></div>`}`;
 }
@@ -311,7 +322,7 @@ export function pastePage({ text = '', sample, result }) {
 ${result && pastedResult(result)}`;
 }
 
-export function modelPage({ pair, said, value, result, week }) {
+export function modelPage({ pair, said, value, result, week, savedAt }) {
   const { notice } = pair;
   return html`
 <p class="crumb"><a href="/">처음</a></p>
@@ -321,6 +332,7 @@ export function modelPage({ pair, said, value, result, week }) {
 <h2>내 물건 확인하기</h2>
 <p class="fine">대상: ${pair.target}</p>
 ${checkBox(pair, { action: `/m/${pair.id}`, value, result })}
+<p class="save">${saveButton({ pair, week, result: result === 'unreadable' ? null : result })}</p>
 </section>
 <section>
 <h2>판매자에게 물어보기</h2>
@@ -339,6 +351,7 @@ ${pair.earlier && html`<div><dt>앞선 공지</dt><dd>${out(pair.earlier.notice.
 </section>
 <section>
 <h2>이번 주에 이 이름을 말한 AI</h2>
+${savedAt && fallbackNote(savedAt)}
 ${said ? html`<ul class="links">${said.questions.map((x) => html`<li><a href="/q/${x.slug}">${x.text}</a><br><span class="fine">${list(x.ais)}. ${out(genrankQuestion(x.slug), '출처: GenRank.com')}</span></li>`)}</ul>
 <p class="fine">GenRank.com에서 ${said.brand && html`${out(genrankName(said.brand.slug), `${said.brand.name} 보기`)}, `}${out(genrankKind(said.category), `${pair.kind} 종류 보기`)}</p>
 <p class="fine">${week && `${day(week)} 주에 잰 답이에요. `}AI가 리콜 대상인 물건을 콕 집어 권했다는 뜻은 아니에요. 같은 이름의 모델에 공지가 있다는 뜻이에요.</p>` : html`<p class="empty">${week ? '이번 주에 본 질문에서는 이 이름을 말한 AI를 찾지 못했어요.' : '지금은 AI 답을 불러오지 못했어요. 위의 리콜 대상 확인은 그대로 쓸 수 있어요.'}</p>`}
@@ -356,6 +369,7 @@ export function about() {
 <li>답에 나온 모델 이름을 리콜 공지와 견줘요. 짝 ${pairs.length}개는 공지 원문과 하나씩 대조해 고정한 목록이고, 이름만 비슷한 모델은 따로 적어요.</li>
 <li>붙여 넣은 답도 같은 규칙으로 읽어요. 글은 그 자리에서 계산에만 쓰고 저장하지 않아요. 모델 번호가 글자까지 같은 공지는 따로 보여 주고, 같은 제품이라고 단정하지 않아요.</li>
 <li>라벨 번호 확인은 공지에 적힌 대상 범위를 그대로 계산한 것이에요. 적은 값은 저장하지 않아요.</li>
+<li>'내 물건으로 저장'은 이 브라우저에만 남아요. 모델 이름, 저장한 때의 주와 공지 번호, 확인 결과만 두고, 적은 번호는 두지 않아요. 무엇을 저장했는지 서버에 보내지 않아요.</li>
 <li>화면을 만들 때 AI에게 묻지 않아요. 정해 둔 규칙으로만 계산해요.</li>
 </ul>
 <h2>리콜 공지</h2>

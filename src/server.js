@@ -4,17 +4,17 @@ import { readAnswer, recalledAcross } from './answer.js';
 import { checkItem } from './check.js';
 import { find } from './find.js';
 import { MAX_CHARS, SAMPLE, readPasted } from './pasted.js';
-import { pairs } from './recalls.js';
+import { NOTICES_CHECKED_ON, notices, noticesAbout, pairs } from './recalls.js';
 import { countSources } from './sources.js';
 import { compareWeeks, weeksAfterNotice, weeksBefore } from './weeks.js';
 import * as view from './views.js';
 
 const questions = JSON.parse(await readFile(new URL('../data/questions.json', import.meta.url), 'utf8'));
 const SLUG = /^[a-z0-9-]{1,120}$/;
-const FILES = { '/style.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/icon.svg': 'image/svg+xml' };
+const FILES = { '/style.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/mine.js': 'text/javascript; charset=utf-8', '/icon.svg': 'image/svg+xml' };
 for (const name of ['home', 'question', ...pairs.map((p) => p.id)]) FILES[`/og/${name}.png`] = 'image/png';
 const HEADERS = {
-  'Content-Security-Policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'Strict-Transport-Security': 'max-age=31536000',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -49,10 +49,13 @@ export function createApp(api = createClient()) {
   /** 첫 화면과 모델 화면이 함께 보는 질문들. 안 되는 질문은 빼고 센다. */
   async function watched() {
     const got = await Promise.allSettled(questions.watch.map((slug) => api.results(slug)));
-    const loaded = got.filter((g) => g.status === 'fulfilled').map((g) => g.value.data);
+    const ok = got.filter((g) => g.status === 'fulfilled').map((g) => g.value);
+    const loaded = ok.map((g) => g.data);
     const week = loaded.map((d) => d.week_start).sort().at(-1) ?? null;
     const results = loaded.filter((d) => d.week_start === week);
-    return { recalled: recalledAcross(results.map(readAnswer)), week, results, missing: questions.watch.length - results.length };
+    // 지금 API가 안 되거나 늦어 지난 값을 쓴 질문이 있으면, 그중 가장 오래된 시각
+    const old = ok.filter((g) => g.fallback).map((g) => g.savedAt);
+    return { recalled: recalledAcross(results.map(readAnswer)), week, results, missing: questions.watch.length - results.length, savedAt: old.length ? Math.min(...old) : null };
   }
 
   /** 같은 질문의 지난 세 주 답과 견준 것. 못 불러온 주는 missing으로 센다. */
@@ -68,18 +71,18 @@ export function createApp(api = createClient()) {
 
   const pages = {
     async home() {
-      const { recalled, week, results, missing } = await watched();
+      const { recalled, week, results, missing, savedAt } = await watched();
       const past = await Promise.all(results.map(compared));
       const trends = past.map((p) => p.trend);
       const late = past.some((p) => p.missing > 0);
       return {
         title: '리콜된 뒤에도 AI가 권한 모델, 근거 글은 누가 썼나? | 누가 그래',
         description: '정부 리콜 공지가 있는 유모차, 카시트, 보조배터리, 전동킥보드를 AI가 공지 뒤에도 몇 주나 말했는지, 그 답의 근거 글이 파는 곳 글인지 수수료를 받은 글인지 보여 줘요.',
-        partial: late,
+        partial: late || savedAt !== null,
         body: view.home({
           recalled: recalled.map((r) => ({ ...r, after: weeksAfterNotice(r.pair, trends), cited: countSources(r.sources) })),
           cited: countSources(recalled.flatMap((r) => r.sources)),
-          week, asked: results.length, missing, late, examples: questions.examples,
+          week, asked: results.length, missing, late, savedAt, examples: questions.examples,
         }),
       };
     },
@@ -108,7 +111,7 @@ export function createApp(api = createClient()) {
           ? `AI ${a.asked}곳의 답에 나온 ${names.join(', ')}에 리콜 공지가 있어요. 내 물건이 대상인지 확인하세요.`
           : `AI ${a.asked}곳이 먼저 말한 이름과 인용한 글, 리콜 공지를 맞춰 본 결과예요.`,
         image: 'question',
-        partial: past.missing > 0,
+        partial: fallback || past.missing > 0,
         body: view.questionPage({ a, fallback, savedAt, checked, past }),
       };
     },
@@ -116,13 +119,14 @@ export function createApp(api = createClient()) {
       const pair = pairs.find((p) => p.id === id);
       if (!pair) return null;
       const value = asked(url);
-      const { recalled, week } = await watched();
+      const { recalled, week, savedAt } = await watched();
       return {
         title: `${pair.name} 리콜 대상 확인 | 누가 그래`,
         description: `${pair.name} 리콜 공지의 대상과 할 일. ${pair.check ? `확인할 것: ${pair.check.label}` : '판매자에게 물어볼 문장도 있어요.'}`,
         path: `/m/${pair.id}`,
         image: pair.id,
-        body: view.modelPage({ pair, said: recalled.find((r) => r.pair.id === id), week, value, result: checkItem(pair.check, value) }),
+        partial: savedAt !== null,
+        body: view.modelPage({ pair, said: recalled.find((r) => r.pair.id === id), week, savedAt, value, result: checkItem(pair.check, value) }),
       };
     },
     async read(text, sample) {
@@ -150,6 +154,18 @@ export function createApp(api = createClient()) {
     if (kind === 'm' && id && extra === undefined) return pages.model(id, url);
     return null;
   };
+
+  /** 저장한 물건을 브라우저에서 견줄 자료. 무엇을 저장했는지는 받지 않는다. */
+  async function now() {
+    const { recalled, week } = await watched();
+    const said = (pair) => recalled.find((r) => r.pair.id === pair.id);
+    return {
+      week,
+      checkedOn: NOTICES_CHECKED_ON,
+      models: Object.fromEntries(pairs.map((p) => [p.id, { ais: said(p)?.ais ?? [], slug: said(p)?.questions[0].slug ?? null, notices: noticesAbout(p) }])),
+      notices: notices.map(({ no, announced, item, model, brand, url }) => ({ no, announced, item, model, brand, url })),
+    };
+  }
 
   function sitemap(base) {
     const slugs = new Set([...questions.examples.map((e) => e.slug), ...questions.watch]);
@@ -181,6 +197,7 @@ export function createApp(api = createClient()) {
       if (url.pathname === '/healthz') return send(200, 'text/plain', 'ok', { 'Cache-Control': 'no-store' });
       if (url.pathname === '/robots.txt') return send(200, 'text/plain; charset=utf-8', `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
       if (url.pathname === '/sitemap.xml') return send(200, 'application/xml; charset=utf-8', sitemap(base));
+      if (url.pathname === '/now.json') return send(200, 'application/json; charset=utf-8', JSON.stringify(await now()), { 'Cache-Control': 'public, max-age=300' });
       if (FILES[url.pathname]) return send(200, FILES[url.pathname], await readFile(new URL(`../public${url.pathname}`, import.meta.url)), { 'Cache-Control': 'public, max-age=3600' });
       const p = await route(url);
       if (!p) return sorry(404, '없는 화면이에요', '주소가 바뀌었거나 잘못 적혔어요. 물건 이름으로 다시 찾아보세요.');

@@ -2,6 +2,7 @@
 // '같은 모델'은 공지와 하나씩 대조해 data/pairs.json에 고정한 짝으로만 판정한다.
 import { readFileSync } from 'node:fs';
 import { parseCsv } from './csv.js';
+import { hasWords } from '../public/mine.js';
 
 const read = (name) => readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8');
 
@@ -97,11 +98,12 @@ export function pairsForQuery(q) {
 }
 
 /** 공지 목록에서 입력한 낱말이 모두 든 공지. 판정이 아니라 찾기다. */
-export function searchNotices(q) {
-  const words = q.trim().toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
-  if (!words.length) return [];
-  return notices.filter((n) => {
-    const hay = `${n.item} ${n.model} ${n.brand}`.toLowerCase();
-    return words.every((w) => hay.includes(w));
-  });
+export const searchNotices = (q) => notices.filter((n) => hasWords(q, n));
+
+/** 이 모델에 대한 공지 번호: 짝으로 고정한 것과, 목록에서 브랜드와 모델 이름이 함께 적힌 같은 종류의 것.
+ * '○○ 카시트 전용 쿨시트'처럼 그 모델에 끼우는 다른 물건은 뺀다. */
+export function noticesAbout(pair) {
+  const model = new RegExp(anyOf(pair.model), 'i'), brand = new RegExp(anyOf(pair.brand), 'i');
+  const named = notices.filter((n) => n.kind === pair.notice.kind && !/전용/.test(n.model) && model.test(`${n.item} ${n.model}`) && brand.test(`${n.item} ${n.model} ${n.brand}`));
+  return [...new Set([pair.notice.no, pair.earlier?.no, ...named.map((n) => n.no)])].filter(Boolean);
 }
