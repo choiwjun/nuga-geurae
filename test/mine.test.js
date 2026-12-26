@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { mkdtempSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createApp } from '../src/server.js';
+import { createClient } from '../src/genrank.js';
+import { changes, hasWords, settle } from '../public/mine.js';
+import { noticesAbout, pairs, searchNotices } from '../src/recalls.js';
+import { startFake } from './fake-genrank.js';
+
+const notice = (no, item) => ({ no, announced: '2026-01-02', item, model: 'M-1', brand: '가나', url: 'https://example.com' });
+const now = {
+  week: '2026-01-04', checkedOn: '2026-01-05',
+  models: { a: { ais: ['ChatGPT', 'Gemini'], slug: 'q', notices: ['1', '2'] }, b: { ais: [], slug: null, notices: ['1'] } },
+  notices: [notice('1', '유모차'), notice('2', '유모차 둘'), notice('3', '전기 매트')],
+};
+
+test('내 물건: 저장한 뒤 새 주에 또 나오거나 새 공지가 생긴 것만 알린다', () => {
+  const saved = { id: 'a', name: '가', week: '2025-12-28', notices: ['1'] };
+  const c = changes(saved, now);
+  assert.equal(c.again, true);
+  assert.deepEqual(c.fresh.map((n) => n.no), ['2']);
+  const seen = changes(settle(saved, now), now);
+  assert.equal(seen.again, false);
+  assert.deepEqual(seen.fresh, []);
+  // 새 주여도 아무 AI도 말하지 않았거나, 저장할 때 주를 몰랐으면 알리지 않는다
+  assert.equal(changes({ id: 'b', name: '나', week: '2025-12-28', notices: ['1'] }, now).again, false);
+  assert.equal(changes({ ...saved, week: null }, now).again, false);
+  assert.equal(changes(saved, { ...now, week: null }).again, false);
+});
+
+test('내 물건: 이름만 저장한 것은 그 낱말이 모두 든 새 공지를 알린다', () => {
+  assert.deepEqual(changes({ name: '전기 매트', week: null, notices: [] }, now).fresh.map((n) => n.no), ['3']);
+  assert.deepEqual(changes({ name: '전기 난로', week: null, notices: [] }, now).fresh, []);
+  assert.equal(hasWords('a', now.notices[0]), false);
+  assert.ok(searchNotices('유모차').length > 0);
+});
+
+test('모델마다 고정한 공지는 늘 그 모델의 공지에 들어 있다', () => {
+  for (const p of pairs) assert.ok(noticesAbout(p).includes(p.notice.no), p.id);
+});
+
+const HOUR = 3600e3;
+async function open({ patience } = {}) {
+  let clock = Date.UTC(2026, 0, 6);
+  const fake = await startFake();
+  const api = createClient({ base: fake.base, key: 'test-key', dir: mkdtempSync(path.join(os.tmpdir(), 'nuga-')), now: () => clock, perMinute: 1000, ...(patience && { patience }) });
+  const server = http.createServer(createApp(api));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return {
+    fake, later: () => { clock += 7 * HOUR; },
+    get: (p) => fetch(`http://127.0.0.1:${server.address().port}${p}`),
+    close: async () => { server.closeAllConnections(); await new Promise((r) => server.close(r)); await fake.close(); },
+  };
+}
+
+test('첫 화면 카드: 질문과 브랜드가 GenRank로 이어지고 주와 저장 단추가 있다', async () => {
+  const app = await open();
+  try {
+    const html = await (await app.get('/')).text();
+    assert.match(html, /1월 4일 주에 말한 AI/);
+    assert.match(html, /질문: <a href="https:\/\/www\.genrank\.com\/ko-kr\/q\/baby-strollers-best-strollers"/);
+    assert.match(html, /<button[^>]* data-save data-id="stokke-yoyo3"[^>]* data-week="2026-01-04"[^>]* hidden>/);
+    assert.match(html, /<section class="mine" id="mine"[^>]* hidden>/);
+    const res = await app.get('/now.json');
+    const data = await res.json();
+    assert.equal(data.week, '2026-01-04');
+    assert.ok(data.models['stokke-yoyo3'].ais.length > 0);
+    assert.equal(data.models['stokke-yoyo3'].slug, 'baby-strollers-best-strollers');
+    assert.equal((await app.get('/mine.js')).status, 200);
+  } finally { await app.close(); }
+});
+
+test('모델 화면: 저장하는 것은 확인 결과뿐이고 적은 번호는 단추에 없다', async () => {
+  const app = await open();
+  try {
+    const html = await (await app.get('/m/stokke-yoyo3?v=142AA0062238')).text();
+    const button = html.match(/<button[^>]*data-save[^>]*>/)[0];
+    assert.match(button, /data-result="target"/);
+    assert.doesNotMatch(button, /142AA0062238/);
+  } finally { await app.close(); }
+});
+
+for (const mode of ['down', 'slow']) {
+  test(`API가 ${mode === 'down' ? '멈추면' : '느리면'} 첫 화면, 모델, 질문 화면이 모두 지난 값이라고 적고 오래 저장하지 않게 한다`, async () => {
+    const app = await open({ patience: 50 });
+    try {
+      for (const p of ['/', '/m/stokke-yoyo3', '/q/baby-strollers-best-strollers']) {
+        app.fake.state.mode = 'ok';
+        assert.doesNotMatch(await (await app.get(p)).text(), /저장해 둔 값을 보여/, p);
+        app.later();
+        app.fake.state.mode = mode;
+        const res = await app.get(p);
+        assert.equal(res.status, 200);
+        assert.match(await res.text(), /저장해 둔 값을 보여/, p);
+        assert.match(res.headers.get('cache-control'), /no-store/, p);
+        app.fake.state.mode = 'ok';
+        await new Promise((r) => setTimeout(r, 400));
+        app.later();
+      }
+    } finally { await app.close(); }
+  });
+}
