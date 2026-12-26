@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createClient } from '../src/genrank.js';
 import { createApp } from '../src/server.js';
-import { compareWeeks, sameName, weeksBefore } from '../src/weeks.js';
+import { pairs } from '../src/recalls.js';
+import { countSources } from '../src/sources.js';
+import { compareWeeks, sameName, weeksAfterNotice, weeksBefore } from '../src/weeks.js';
 import { startFake } from './fake-genrank.js';
 
 const SLUG = 'baby-strollers-best-strollers';
@@ -18,11 +20,11 @@ const client = (over = {}) => createClient({ key: 'test-key', base: fake.base, d
 before(async () => { fake = await startFake(); dir = await mkdtemp(path.join(tmpdir(), 'nuga-weeks-')); });
 after(async () => { await fake.close(); await rm(dir, { recursive: true }); });
 
-async function page(api) {
+async function page(api, at = `/q/${SLUG}`) {
   const s = http.createServer(createApp(api));
   await new Promise((r) => s.listen(0, '127.0.0.1', r));
   try {
-    const res = await fetch(`http://127.0.0.1:${s.address().port}/q/${SLUG}`);
+    const res = await fetch(`http://127.0.0.1:${s.address().port}${at}`);
     return { cache: res.headers.get('cache-control'), text: await res.text() };
   } finally { s.closeAllConnections(); s.close(); }
 }
@@ -99,4 +101,46 @@ test('일요일에는 분당 9번까지만 부르고, 지난 주 답은 그 절�
   assert.equal(fake.state.hits.length, before + 4);
   for (let i = 0; i < 8; i++) await api.results(`none-${i}`).catch(() => {});
   assert.equal(fake.state.hits.length, before + 9);
+});
+
+test('공지 뒤 주 수: 공지 전에 시작한 주와 한 질문이라도 빠진 주는 세지 않는다', () => {
+  const pair = { ...pairs[0], notice: { ...pairs[0].notice, announced: '2025-12-15' } };
+  const trend = (said) => ({
+    weeks: Object.keys(said).map((week) => ({ week, answered: 1 })),
+    models: [{ pair, ais: Object.values(said).map((yes) => (yes ? ['Claude'] : [])) }],
+  });
+  const one = trend({ '2025-12-14': true, '2025-12-21': true, '2025-12-28': false, '2026-01-04': true });
+  const two = trend({ '2025-12-21': true, '2025-12-28': true, '2026-01-04': false });
+  assert.deepEqual(weeksAfterNotice(pair, [one]), { weeks: 3, seen: 2 });
+  assert.deepEqual(weeksAfterNotice(pair, [one, two]), { weeks: 3, seen: 3 });
+  assert.deepEqual(weeksAfterNotice(pair, [one, trend({ '2026-01-04': false })]), { weeks: 1, seen: 1 });
+  assert.deepEqual(weeksAfterNotice(pair, [one, null]), { weeks: 0, seen: 0 });
+  assert.deepEqual(weeksAfterNotice(pair, []), { weeks: 0, seen: 0 });
+});
+
+test('근거 글은 주소 꼬리표만 다르면 한 번만 센다', () => {
+  const s = (url, status) => ({ url, status });
+  assert.deepEqual(
+    countSources([s('https://blog.example/2?utm_source=x', 'commission'), s('https://www.blog.example/2/', 'commission'), s('https://shop.example/1', 'seller'), s('깨진 주소', 'not_checked')]),
+    { total: 3, seller: 1, commission: 1, checkedNone: 0, notChecked: 1 },
+  );
+});
+
+test('첫 화면: 공지 뒤 몇 주나 나왔는지와 근거 글을 쓴 곳이 카드와 맨 위에 나온다', async () => {
+  const { text, cache } = await page(client({ perMinute: 1000 }), '/');
+  assert.match(text, /리콜 공지 뒤 최근 3주 중 2주 답에 나왔어요/);
+  assert.match(text.replace(/<[^>]+>/g, ''), /근거 글 2개: 파는 곳·만든 회사 1 · 수수료 안내 0 · 확인 전 1/);
+  assert.match(text, /리콜 공지가 있는 <b>모델 1개<\/b>가/);
+  assert.ok(!text.includes('주 내내'));
+  assert.ok(text.indexOf('href="/read"') > text.indexOf('class="models"'));
+  assert.match(cache, /public/);
+});
+
+test('첫 화면: 지난 주 답을 못 불러오면 주 수를 적지 않고 그렇다고 적는다', async () => {
+  const api = client();
+  api.pastResults = async () => { throw new Error('x'); };
+  const { text, cache } = await page(api, '/');
+  assert.ok(!text.includes('리콜 공지 뒤 최근'));
+  assert.match(text, /모두 받은 주만 셌어요/);
+  assert.equal(cache, 'no-store');
 });

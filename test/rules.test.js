@@ -57,6 +57,8 @@ test('이름이 비슷한 다른 모델은 같은 모델로 세지 않는다', (
   assert.equal(said('joolz-aer2-adapter', '줄즈 에어2'), true);
   assert.equal(said('joolz-aer2-adapter', '줄즈 에어20'), false);
   assert.equal(said('daiichi-allie', '다이치 앨리스'), false);
+  assert.equal(said('britax-dualfix', '브라이텍스 듀얼픽스 (아이사이즈 / 플러스)'), false);
+  assert.equal(said('britax-dualfix', '브라이텍스 듀얼픽스 (회전형)'), true);
   assert.equal(said('rolligogo-e350lite', '**롤리고고 (LGO-E350 LITE / 10Ah)**'), true);
   assert.equal(said('rolligogo-e350lite', '롤리고고 LGO-C250 PRO'), false);
   assert.equal(said('redwing-gt-48v', 'AU테크 레드윙GT, 10인치'), true);
