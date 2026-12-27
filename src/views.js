@@ -101,7 +101,7 @@ function counted({ recalled, cited }) {
   const steady = recalled.filter((r) => r.after.weeks === span && r.after.seen === span).length;
   return html`<ul class="counted">
 <li>리콜 공지가 있는 <b>모델 ${recalled.length}개</b>가 이번 주 AI 답에 나왔어요.${span > 1 && steady > 0 && html` 그중 <b>${steady}개</b>는 공지 뒤 최근 ${span}주 내내 나왔어요.`}</li>
-${cited.total > 0 && html`<li>그 답들의 <b>근거 글 ${cited.total}개</b> 중 파는 곳이나 만든 회사가 쓴 글이 <b>${cited.seller}개</b>, 수수료나 협찬을 받았다고 적은 글이 <b>${cited.commission}개</b>예요.${cited.notOpened > 0 && ` ${cited.notOpened}개는 사이트가 막혀 열어 보지 못했어요.`}${cited.notChecked > 0 && ` ${cited.notChecked}개는 아직 확인하지 않았어요.`}</li>`}
+${cited.total > 0 && html`<li>그 답들의 <b>근거 글 ${cited.total}개</b> 중 파는 곳이나 만든 회사가 쓴 글이 <b>${cited.seller}개</b>, 수수료나 협찬을 받았다고 적은 글이 <b>${cited.commission}개</b>예요.${cited.notOpened > 0 && ` ${cited.notOpened}개는 열어 보지 못했어요.`}${cited.notChecked > 0 && ` ${cited.notChecked}개는 아직 확인하지 않았어요.`}</li>`}
 </ul>`;
 }
 
@@ -160,7 +160,7 @@ const STATUS = {
   seller: '파는 곳이나 만든 회사의 글',
   commission: '수수료나 협찬을 받았다고 적은 글',
   checked_none: '수수료 안내를 찾지 못한 글',
-  not_opened: '사이트가 막혀 열어 보지 못한 글',
+  not_opened: '열어 보지 못한 글',
   not_checked: '아직 확인하지 않은 글',
 };
 
@@ -502,7 +502,7 @@ export function about() {
 <li><b>${STATUS.seller}</b>: 쇼핑몰이거나 제조사 사이트예요.</li>
 <li><b>${STATUS.commission}</b>: 글 안의 수수료·협찬 안내 문장을 찾아 그대로 옮겼어요. 그 글이 틀렸다는 뜻은 아니에요.</li>
 <li><b>${STATUS.checked_none}</b>: 열어 봤지만 안내 문장을 찾지 못했어요. 그림 속 글자는 읽지 않았고, 광고가 아니라는 뜻도 아니에요.</li>
-<li><b>${STATUS.not_opened}</b>: robots.txt가 막았거나 사이트가 접속을 거절했어요. 까닭을 글 옆에 적었어요. 돌아가는 길은 찾지 않았어요.</li>
+<li><b>${STATUS.not_opened}</b>: robots.txt가 막았거나, 사이트가 접속을 거절했거나, 열었는데 본문이 오지 않았어요. 까닭을 글 옆에 적었어요. 돌아가는 길은 찾지 않았어요.</li>
 <li><b>${STATUS.not_checked}</b>: 아직 열어 보지 않았어요.</li>
 </ul>
 <p>글은 사이트의 robots.txt가 막지 않은 곳만 열었고, 본문은 저장하지 않았어요. 안내 문장 한 줄과 확인한 날짜만 남겼어요.</p>
