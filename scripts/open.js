@@ -42,6 +42,7 @@ function withVideoNotes(html) {
 /** { html } 또는 열지 못한 까닭 { why } */
 export async function open(address) {
   const url = readable(address);
+  if (/(^|\.)genrank\.com$/.test(url.hostname)) return { why: 'GenRank 화면은 열지 않고 API만 씀' };
   const rules = await robotsFor(url.origin);
   if (rules === null) return { why: 'robots.txt 못 읽음' };
   if (!allowed(rules, AGENT, url.pathname + url.search)) return { why: 'robots.txt가 막음' };
@@ -49,7 +50,7 @@ export async function open(address) {
     const res = await get(url);
     if (!res.ok) return { why: `열리지 않음 ${res.status}` };
     const html = await res.text();
-    if (!/(^|\.)youtube\.com$/.test(url.hostname)) return { html };
+    if (!/(^|\.)youtube\.com$/.test(url.hostname)) return flat(html).length < 100 ? { why: '본문을 받지 못함' } : { html }; // 스크립트로만 글을 그리는 곳
     const notes = withVideoNotes(html);
     return notes === null ? { why: '설명란을 받지 못함' } : { html: notes };
   } catch (e) { return { why: `열리지 않음 ${e.name}` }; }
