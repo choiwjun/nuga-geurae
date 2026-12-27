@@ -6,6 +6,8 @@ import path from 'node:path';
 import { readAnswer } from '../src/answer.js';
 
 const dir = process.env.REAL_COPY_DIR;
+// 기대값을 정할 때는 안내를 못 찾았는데, 12-27에 다시 열어 안내를 찾은 글
+const FOUND_LATER = ['https://lefttable.com/best-electric-bicycle/'];
 test('실제 응답 사본과 기대값', { skip: !dir || !existsSync(dir) }, () => {
   const expected = JSON.parse(readFileSync(path.join(dir, readdirSync(dir).find((f) => f.startsWith('expected'))), 'utf8'));
   const copies = readdirSync(path.join(dir, 'api')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(path.join(dir, 'api', f), 'utf8')));
@@ -20,10 +22,11 @@ test('실제 응답 사본과 기대값', { skip: !dir || !existsSync(dir) }, ()
     for (const want of e.per_ai) {
       const got = a.ais.find((x) => x.model_id === want.model_id);
       // 기대값은 12-23까지 확인한 글로 정했으므로, 그 뒤에 확인한 글은 '확인하지 않은 글'로 되돌려 센다
-      const later = (status) => got.sources.filter((x) => x.status === status && x.checkedOn > '2026-12-23').length;
+      const later = (status) => got.sources.filter((x) => x.status === status && x.checkedOn > '2026-12-23' && !FOUND_LATER.includes(x.url)).length;
+      const found = got.sources.filter((x) => FOUND_LATER.includes(x.url)).length;
       const [paid, none, shut] = [later('commission'), later('checked_none'), later('not_opened')];
       assert.deepEqual(
-        [got.seen, got.seller, got.commission - paid, got.checkedNone - none, got.notChecked + paid + none + shut],
+        [got.seen, got.seller, got.commission - paid - found, got.checkedNone - none + found, got.notChecked + paid + none + shut],
         [want.citations, want.seller, want.commission, want.checked_none, want.not_checked], `${e.slug} ${want.model_id}`);
     }
   }
