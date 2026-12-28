@@ -1,7 +1,7 @@
 {
   "name": "nuga-geurae",
   "version": "0.1.0",
-  "description": "리콜 공지가 나온 뒤에도 AI가 권하는 모델과, 그 답이 근거로 든 글을 누가 썼는지 보여 주는 웹 도구",
+  "description": "라벨 번호가 정부 리콜 공지의 대상인지 견주고, 공지 뒤 AI 답이 리콜을 말했는지 세는 웹 도구",
   "type": "module",
   "private": true,
   "license": "MIT",
