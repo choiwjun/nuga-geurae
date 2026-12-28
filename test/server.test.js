@@ -242,3 +242,27 @@ test('글자 읽는 프로그램: 라벨 화면이 쓰는 파일이 모두 열�
   assert.ok(engine.length < 4e6);
   assert.equal(gunzipSync(engine).subarray(1, 4).toString(), 'asm');
 });
+
+test('첫 화면: 숫자마다 바로 옆에 GenRank 종류 화면 링크가 있고, 나눈 수를 더하면 합계다', async () => {
+  const page = await (await (await serve(client()))('/')).text();
+  const block = page.slice(page.indexOf('id="now"'));
+  const lines = block.match(/GenRank 원문: .*?<\/(?:p|span><\/li)>/gs);
+  assert.ok(lines?.length >= 2);
+  for (const line of lines) assert.match(line, /<a href="https:\/\/www\.genrank\.com\/ko-kr\/c\/[^"]+" rel="noopener" target="_blank">/);
+  const total = Number(block.match(/AI 답 <b>(\d+)개<\/b> 중/)[1]);
+  assert.equal([...lines[0].matchAll(/답 (\d+)개 중/g)].reduce((n, m) => n + Number(m[1]), 0), total);
+  const models = Number(block.match(/<b>모델 (\d+)개<\/b>가 나왔어요/)[1]);
+  assert.equal([...lines[1].matchAll(/모델 (\d+)개/g)].reduce((n, m) => n + Number(m[1]), 0), models);
+  assert.match(block, /에 GenRank API에서 받은 답이에요/);
+});
+
+test('첫 화면: API가 멈추면 저장한 날을 적고, 저장한 값도 없으면 리콜 확인은 된다고 적는다', async () => {
+  const api = client({ dir: path.join(dir, 'home-down') });
+  await (await serve(api))('/');
+  clock += 7 * HOUR;
+  fake.state.mode = 'down';
+  try {
+    assert.match(await (await (await serve(api))('/')).text(), /지금 GenRank에서 답이 오지 않아 \d+년 \d+월 \d+일에 저장해 둔 값을 보여 줘요/);
+    assert.match(await (await (await serve(client({ dir: path.join(dir, 'home-none') })))('/')).text(), /지금은 AI 답을 불러오지 못했어요. 리콜 대상 확인은 지금도 돼요/);
+  } finally { fake.state.mode = 'ok'; }
+});
