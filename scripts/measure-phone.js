@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const base = (process.argv[2] ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
 const shots = process.argv[3];
-const WIDTHS = [320, 360, 390, 414, 768, 900, 1280];
+const WIDTHS = [320, 360, 390, 414, 430, 768, 900, 1280];
 const home = await (await fetch(base)).text();
 const slug = home.match(/href="\/q\/([a-z0-9-]+)#/)?.[1];
 const PAGES = [
