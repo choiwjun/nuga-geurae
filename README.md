@@ -1,16 +1,16 @@
 # 누가 그래
 
-**당근에서 받은 유모차, 펼치기 전에 라벨을 비춰 보세요.**
+**유모차, 카시트, 보조배터리, 전동킥보드의 라벨 번호를 정부 리콜 공지와 견줘, 내 물건이 리콜 대상인지 알려 주는 웹앱입니다.**
 
-중고 유모차나 전동킥보드를 받은 자리에서 라벨 사진을 고르면, 그 번호가 정부 리콜 공지의 대상 범위에 드는지 견줍니다. 아래에는 리콜 공지가 나온 뒤에도 AI 답에 나온 모델이 있습니다. 그 답이 리콜을 함께 말했는지, 그 답이 기댄 글은 누가 썼는지 셉니다.
+중고 유모차나 전동킥보드를 받은 자리에서 라벨 사진을 고르거나 번호를 적어 씁니다. 아래에는 리콜 공지가 나온 뒤에도 AI 답에 나온 모델이 있습니다. 그 답이 리콜을 함께 말했는지, 그 답이 기댄 글은 누가 썼는지 셉니다.
 
 2026-12-27 주까지 질문 9개의 최근 4주 답에서 센 값입니다.
 
-- 공지가 나온 뒤 그 모델을 말한 AI 답 **68개 중 리콜을 함께 말한 답은 0개**입니다. 같은 답 어디에든 리콜, 회수, 결함, 무상 수리, 사용 중지가 있으면 말한 것으로 셉니다. 답 하나는 AI 한 곳이 질문 하나에 한 주에 한 답입니다.
-- 이번 주 답에 나온 모델은 6개입니다. 그중 5개는 공지 뒤 최근 4주 내내 나왔습니다.
-- 이번 주 그 답들이 근거로 든 글은 116개입니다. 파는 곳이나 만든 회사가 쓴 글이 18개, 수수료나 협찬을 받았다고 적은 글이 25개입니다. 20개는 열어 보지 못했고, 1개는 아직 확인하지 않았습니다.
+- 공지가 나온 뒤 그 모델을 말한 AI 답 **68개 중 리콜을 함께 말한 답은 0개**입니다. 같은 답 어디에든 리콜, 회수, 결함, 무상 수리, 사용 중지가 있으면 말한 것으로 셉니다. 답 하나는 AI 한 곳이 질문 하나에 한 주에 한 답입니다. GenRank 원문: [유모차·카시트](https://www.genrank.com/ko-kr/c/products-baby-strollers) 42개 중 0개, [보조배터리](https://www.genrank.com/ko-kr/c/products-electronics-power) 8개 중 0개, [전동킥보드·전기자전거](https://www.genrank.com/ko-kr/c/products-vehicles-micromobility) 18개 중 0개.
+- 이번 주 답에 나온 모델은 6개입니다. 그중 5개는 공지 뒤 최근 4주 내내 나왔습니다. GenRank 원문: [유모차·카시트](https://www.genrank.com/ko-kr/c/products-baby-strollers) 4개 중 3개, [보조배터리](https://www.genrank.com/ko-kr/c/products-electronics-power) 1개 중 1개, [전동킥보드·전기자전거](https://www.genrank.com/ko-kr/c/products-vehicles-micromobility) 1개 중 1개.
+- 이번 주 그 답들이 근거로 든 글은 116개입니다. 파는 곳이나 만든 회사가 쓴 글이 18개, 수수료나 협찬을 받았다고 적은 글이 25개입니다. 20개는 열어 보지 못했고, 1개는 아직 확인하지 않았습니다. GenRank 원문: [유모차·카시트](https://www.genrank.com/ko-kr/c/products-baby-strollers) 79개, [보조배터리](https://www.genrank.com/ko-kr/c/products-electronics-power) 19개, [전동킥보드·전기자전거](https://www.genrank.com/ko-kr/c/products-vehicles-micromobility) 18개.
 
-세는 코드는 `src/weeks.js`의 `answersAfterNotice`와 `countAnswers`이고, 센 답은 모델마다 GenRank 원문 링크로 이어집니다. 이 숫자는 첫 화면에 있고, 새 주 답이 나오면 다시 셉니다. 리콜을 말한 답이 생기면 그 수가 그대로 나옵니다.
+세는 코드는 `src/weeks.js`의 `answersAfterNotice`와 `countAnswers`이고, 센 답은 모델마다 GenRank 원문 링크로 이어집니다. 첫 화면의 합계 바로 아래에는 물건 종류마다 나눈 수와 GenRank의 그 종류 화면 링크가 있습니다. 이 숫자는 첫 화면에 있고, 새 주 답이 나오면 다시 셉니다. 리콜을 말한 답이 생기면 그 수가 그대로 나옵니다.
 
 화면에서 하는 일은 이렇습니다.
 
@@ -22,12 +22,15 @@
 
 ## 화면 배치
 
-폭에 따라 배치가 바뀝니다. 코드는 `public/style.css`의 `@media (min-width: 900px)`입니다.
+폭에 따라 배치가 바뀝니다. 코드는 `public/style.css`의 `@media (max-width: 359px)`, `(min-width: 640px)`, `(min-width: 900px)`입니다.
 
-| 폭 | 배치 |
-|---|---|
-| 320~899px | 한 칸. 390px에서 맨 위는 라벨 찍기 단추, 그 아래 번호 적는 칸과 모델 찾기, 그 아래 '내 물건'(저장한 것이 있을 때), 그 아래 리콜 모델 목록 |
-| 900px부터 | 두 칸. 왼쪽 라벨과 찾기는 스크롤해도 그대로 있고, 오른쪽에 '내 물건'과 리콜 모델 목록 |
+| 폭 | 배치 | 그림 |
+|---|---|---|
+| 320px | 한 칸. 번호 칸 아래로 단추가 내려가 긴 번호도 잘리지 않음 | [320px 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/320.png) |
+| 390px | 한 칸. 라벨 찍기 단추, 번호 칸, '대상인지 보기'가 스크롤 없이 첫 화면에 들어옴 | [390px 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/390.png) |
+| 430px | 한 칸. 같은 순서이고, 번호 칸과 단추가 한 줄 | [430px 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/430.png) |
+| 768px | 한 칸. 본문 폭을 680px로 묶고, 모델 목록에 '공지 뒤 4주 중 몇 주' 칸이 더해짐 | [768px 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/768.png) |
+| 1280px | 두 칸. 왼쪽 400px의 라벨과 찾기는 스크롤해도 그대로 있고, 오른쪽에 숫자와 리콜 모델 목록 | [1280px 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/1280.png) |
 
 모델 화면도 900px부터 왼쪽은 번호 확인, 오른쪽은 공지와 AI 답으로 나뉩니다. 리콜 모델은 라벨 꼬리표 모양의 한 줄이고, 누르면 근거가 펼쳐집니다.
 
@@ -39,7 +42,7 @@ AI에게 따로 받은 답이 있으면 [붙여 넣어서](https://preview-uiyj-
 
 시연 영상(1분 8초, 공개 주소에서 찍음): https://youtu.be/sjV8arOEWug
 
-휴대폰 화면: 폭 320~1280px 일곱 가지에서 가로 넘침 0px, 가장 낮은 글자 대비 5.94 대 1 ([잰 값](docs/phone.md), [화면 그림](docs/screens.png))
+휴대폰 화면: 폭 320~1280px 여덟 가지에서 가로 넘침 0px, 가장 낮은 글자 대비 5.94 대 1 ([잰 값](docs/phone.md), [화면 그림](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens.png))
 
 ## 심사 항목마다 볼 곳
 
@@ -49,10 +52,10 @@ AI에게 따로 받은 답이 있으면 [붙여 넣어서](https://preview-uiyj-
 | 데이터의 새 쓰임 | [여행용 경량 유모차 질문](https://preview-uiyj--nuga-geurae.amplify.app/q/lightweight-strollers-travel-ko) | GenRank의 AI 답을 정부 리콜 공지, 근거 글의 수수료 안내와 이음 | `src/recalls.js`, `data/pairs.json`, `data/disclosures.csv` |
 | 사용자와 문제 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/)의 '내 물건' | 중고 물건을 받은 자리에서 열고, 저장한 물건에 새 소식이 있으면 다시 봄 | `public/mine.js` |
 | 핵심 기능 | [스토케 요요3](https://preview-uiyj--nuga-geurae.amplify.app/m/stokke-yoyo3), [라벨 비추기](https://preview-uiyj--nuga-geurae.amplify.app/label?m=stokke-yoyo3) | 라벨 번호를 적거나 사진에서 읽으면 대상인지, 할 일, 문의처, 판매자에게 물을 문장이 나옴 | `src/check.js`, `public/label.js`, `public/label-reader.js` |
-| 디자인과 만듦새 | [화면 그림](docs/screens.png), [잰 값](docs/phone.md) | 320~899px 한 칸, 900px부터 두 칸. 폭 일곱 가지의 가로 넘침과 글자 대비 | `public/style.css`, `scripts/measure-phone.js` |
+| 디자인과 만듦새 | 화면 그림 [320](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/320.png), [390](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/390.png), [430](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/430.png), [768](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/768.png), [1280](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/1280.png), [잰 값](docs/phone.md) | 320~899px 한 칸, 900px부터 두 칸. 폭 여덟 가지의 가로 넘침과 글자 대비 | `public/style.css`, `scripts/measure-phone.js` |
 | 검색 노출 | [sitemap.xml](https://preview-uiyj--nuga-geurae.amplify.app/sitemap.xml) | 질문 11개, 모델 10개, [물건 종류](https://preview-uiyj--nuga-geurae.amplify.app/k/strollers) 5개, [브랜드](https://preview-uiyj--nuga-geurae.amplify.app/b/stokke) 10개마다 주소, 제목, 설명, 미리보기 그림. 본문은 첫 HTML에 있음 | `src/views.js`, `src/shelves.js`, `src/server.js`, `public/og/` |
-| GenRank.com 연결 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/)의 숫자와 모델 목록 | 맨 위 합계는 GenRank 물건 종류로, 센 답은 모델마다 질문 원문과 측정한 주로, 브랜드 화면이 있는 모델은 브랜드로 이어짐 | `src/views.js` |
-| 안정성 | [만든 방법](https://preview-uiyj--nuga-geurae.amplify.app/about) | API가 늦거나 멈추면 저장해 둔 값을 보여 주고 그렇다고 적음 | `src/genrank.js`, `test/server.test.js`, `test/mine.test.js` |
+| GenRank.com 연결 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/)의 숫자와 모델 목록 | 합계 네 가지(답, 리콜을 말한 답, 모델, 근거 글)마다 바로 아래에 GenRank 물건 종류 화면 링크, 센 답은 모델마다 질문 원문과 측정한 주로, 브랜드 화면이 있는 모델은 브랜드로 이어짐 | `src/views.js` |
+| 안정성 | [API가 멈췄을 때 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/api-down.png) | API가 늦거나 멈추면 저장해 둔 값을 보여 주고 그날을 적음. 저장한 값도 없으면 라벨 번호 확인은 된다고 적음 | `src/genrank.js`, `test/server.test.js`, `test/mine.test.js` |
 
 ## 실행
 
@@ -129,7 +132,7 @@ GenRank 응답은 저장소에 넣지 않았습니다. 테스트는 직접 지�
 ## 검사
 
 - `npm test`: 대상 범위의 경계 숫자, 비슷한 이름, 링크 속 글자, API 중단과 한도 초과, 이스케이프, 내 물건 저장과 새 소식 표시를 봅니다.
-- `npm run measure:phone`: Chrome으로 화면 9개를 폭 7가지로 열어 가로 넘침, 글자 대비, 단추 높이를 잽니다. `CHROME`에 실행 파일 경로를 적습니다.
+- `npm run measure:phone`: Chrome으로 화면 9개를 폭 8가지로 열어 가로 넘침, 글자 대비, 단추 높이를 잽니다. `CHROME`에 실행 파일 경로를 적습니다.
 - `npm run check:sources`: 이번 주 답이 새로 든 글 가운데 아직 확인하지 않은 것을 찾아 안내 문장이 있는지 봅니다. API 키가 필요합니다.
 - `npm run check:data`: 리콜 공지, 문의처, 수수료 안내 자료를 원문과 다시 견줍니다. 키가 필요 없고, 원문 사이트에 접속합니다.
 - `npm run verify:live`: 진짜 API로 질문 하나를 받아 앱의 계산을 다른 방법으로 다시 세고, 최근 4주 계산은 GenRank가 따로 주는 주별 기록과 견줘 `통과`나 `불일치`를 찍습니다.
