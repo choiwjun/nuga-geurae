@@ -33,6 +33,9 @@ export function plainText(text = '') {
     .replace(/[ \t]+/g, ' ');
 }
 
+/** 답 어디에든 리콜 얘기가 있는가. '최신 리콜 기준은 제조사에서 확인하세요'처럼 스치는 말도 센다. */
+export const saysRecall = (text) => /리콜|회수|결함|무상\s?수리|사용\s?중지|\brecall/i.test(plainText(text));
+
 const anyOf = (list) => list.join('|');
 
 /** 답 하나에서 짝의 모델 이름을 찾는다. 브랜드가 가까이 있을 때만 센다. */

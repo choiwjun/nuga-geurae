@@ -7,7 +7,7 @@ import { MAX_CHARS, SAMPLE, noticesWithCode, readPasted } from './pasted.js';
 import { NOTICES_CHECKED_ON, notices, noticesAbout, pairs } from './recalls.js';
 import { brandPageOf, brands, kinds, kindOf } from './shelves.js';
 import { countSources } from './sources.js';
-import { compareWeeks, weeksAfterNotice, weeksBefore } from './weeks.js';
+import { answersAfterNotice, compareWeeks, countAnswers, weeksAfterNotice, weeksBefore } from './weeks.js';
 import * as view from './views.js';
 
 const questions = JSON.parse(await readFile(new URL('../data/questions.json', import.meta.url), 'utf8'));
@@ -83,32 +83,36 @@ export function createApp(api = createClient()) {
       api.pastResults(current.question.slug, week).then((r) => r.data, () => undefined), late,
     ])));
     clearTimeout(timer);
-    return { trend: compareWeeks(current, got), missing: got.filter((r) => r === undefined).length };
+    return { trend: compareWeeks(current, got), rounds: [current, ...got.filter(Boolean)], missing: got.filter((r) => r === undefined).length };
   }
 
   /** 이번 주 답에 공지 뒤 몇 주나 나왔는지를 더한 것. 첫 화면과 모델·브랜드·종류 화면이 같은 값을 쓴다. */
   async function board() {
     const now = await watched();
     const past = await Promise.all(now.results.map(compared));
-    const trends = past.map((p) => p.trend);
+    const trends = past.map((p) => p.trend), rounds = past.flatMap((p) => p.rounds);
     const rows = pairs.map((pair) => {
       const said = now.recalled.find((r) => r.pair.id === pair.id);
-      return { pair, brand: null, ais: [], questions: [], ...said, after: weeksAfterNotice(pair, trends), cited: countSources(said?.sources ?? []) };
+      return { pair, brand: null, ais: [], questions: [], ...said, after: weeksAfterNotice(pair, trends), cited: countSources(said?.sources ?? []), answers: answersAfterNotice(pair, rounds) };
     });
-    return { ...now, late: past.some((p) => p.missing > 0), row: (pair) => rows.find((r) => r.pair.id === pair.id) };
+    return { ...now, late: past.some((p) => p.missing > 0), rows, row: (pair) => rows.find((r) => r.pair.id === pair.id) };
   }
 
   const pages = {
     async home() {
-      const { recalled, week, results, missing, savedAt, late, row } = await board();
+      const { recalled, week, results, missing, savedAt, late, row, rows } = await board();
+      const now = recalled.map((r) => row(r.pair));
       return {
-        title: '리콜된 뒤에도 AI가 권한 모델, 근거 글은 누가 썼나? | 누가 그래',
-        description: '정부 리콜 공지가 있는 유모차, 카시트, 보조배터리, 전동킥보드를 AI가 공지 뒤에도 몇 주나 말했는지, 그 답의 근거 글이 파는 곳 글인지 수수료를 받은 글인지 보여 줘요.',
+        title: '중고 유모차 리콜 대상 확인, 라벨 사진으로 | 누가 그래',
+        description: '라벨을 비추면 유모차, 카시트, 보조배터리, 전동킥보드가 정부 리콜 대상인지 견줘요. 리콜 공지 뒤에도 AI 답에 나온 모델과 그 답의 근거 글을 누가 썼는지도 보여 줘요.',
+        label: true,
+        wide: true,
         partial: late || savedAt !== null,
         body: view.home({
-          recalled: recalled.map((r) => row(r.pair)),
+          now, before: rows.filter((r) => !now.includes(r) && r.answers.length > 0).sort((a, b) => b.answers.length - a.answers.length),
+          said: countAnswers(rows.map((r) => r.answers)),
           cited: countSources(recalled.flatMap((r) => r.sources)),
-          week, asked: results.length, missing, late, savedAt, examples: questions.examples,
+          week, asked: results.map((r) => ({ slug: r.question.slug, text: r.question.text, category: r.question.categories?.[0] ?? null })), missing, late, savedAt, examples: questions.examples,
         }),
       };
     },
@@ -151,6 +155,7 @@ export function createApp(api = createClient()) {
         description: `${pair.name} 리콜 공지의 대상과 할 일. ${pair.check ? `확인할 것: ${pair.check.label}` : '판매자에게 물어볼 문장도 있어요.'}`,
         path: `/m/${pair.id}`,
         image: pair.id,
+        wide: true,
         partial: late || savedAt !== null,
         body: view.modelPage({ pair, row: row(pair), brand: brandPageOf(pair), kind: kindOf(pair), week, savedAt, value, result: checkItem(pair.check, value) }),
       };

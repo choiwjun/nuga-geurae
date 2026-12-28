@@ -1,4 +1,5 @@
 // 사람이 붙여 넣은 AI 답 하나를 읽는다. 저장하지 않고, 네트워크도 쓰지 않는 순수 계산이다.
+import { looksLike } from './check.js';
 import { findPair, notices, otherNotices, pairs, plainText } from './recalls.js';
 import { describeSource, sameUrlKey } from './sources.js';
 
@@ -26,6 +27,7 @@ export function noticesWithCode(value) {
   const code = bare(value);
   return {
     pairs: pairs.filter((p) => p.check?.type === 'code' && bare(p.check.code) === code),
+    shaped: pairs.filter((p) => p.check?.type !== 'code' && looksLike(p.check, value)),
     notices: notices.filter((n) => modelCodes(n.model).some((c) => bare(c) === code)),
   };
 }

@@ -33,6 +33,13 @@ const checks = {
 /** 한국 날짜 YYYY-MM-DD */
 export const todayKst = (now = Date.now()) => new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
 
+/** 모델을 고르지 않은 번호가 이 공지의 번호 모양과 같은가. 같은 제품이라는 뜻은 아니라서 사람에게 되묻는 데만 쓴다. */
+export function looksLike(rule, raw) {
+  const result = rule?.type !== 'bought-by' && checkItem(rule, raw);
+  if (result === 'target' || result === 'maybe') return true;
+  return rule?.type === 'serial' && new RegExp(`^\\d{2,4}${rule.marker}\\d{7}$`).test(clean(raw).replace(/-/g, ''));
+}
+
 export function checkItem(rule, raw, today = todayKst()) {
   if (!rule || !raw?.trim()) return null;
   return checks[rule.type](rule, raw.slice(0, 60), today);

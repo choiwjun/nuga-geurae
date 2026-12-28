@@ -1,6 +1,6 @@
 // 같은 질문의 지난 주 답과 견준다. 네트워크와 화면을 모르는 순수 계산이다.
 import { aiName, shortName } from './answer.js';
-import { matchAnswers } from './recalls.js';
+import { matchAnswers, saysRecall } from './recalls.js';
 
 export const WEEKS = 4;
 
@@ -59,4 +59,27 @@ export function weeksAfterNotice(pair, trends) {
     .filter((week) => week > pair.notice.announced && trends.every((t) => t.weeks.some((w) => w.week === week)));
   const said = (t, week) => t.models.find((m) => m.pair.id === pair.id)?.ais[t.weeks.findIndex((w) => w.week === week)].length > 0;
   return { weeks: weeks.length, seen: weeks.filter((week) => trends.some((t) => said(t, week))).length };
+}
+
+/**
+ * 공지가 나온 뒤에 시작한 주의 답 가운데 그 모델 이름이 나온 답. 답 하나는 'AI 한 곳이 질문 하나에 그 주에 한 답'이다.
+ * warned는 같은 답 어디에든 리콜 얘기가 있는지다. results에는 이번 주와 지난 주 응답을 함께 넣는다.
+ */
+export function answersAfterNotice(pair, results) {
+  return results.filter((r) => r.week_start > pair.notice.announced)
+    .flatMap((r) => {
+      const ok = r.responses.filter((x) => x.status === 'ok');
+      const saidBy = matchAnswers(ok).find((m) => m.pair.id === pair.id)?.saidBy ?? [];
+      return ok.filter((x) => saidBy.includes(x.model_id)).map((x) => ({
+        slug: r.question.slug, text: r.question.text, category: r.question.categories?.[0] ?? null,
+        week: r.week_start, ai: aiName(x.model_id, r.models), warned: saysRecall(x.response_text),
+      }));
+    })
+    .sort((a, b) => b.week.localeCompare(a.week));
+}
+
+/** 여러 모델의 답을 합친 수. 한 답이 모델 둘을 말해도 한 번만 센다. */
+export function countAnswers(lists) {
+  const seen = new Map(lists.flat().map((a) => [`${a.slug} ${a.week} ${a.ai}`, a.warned]));
+  return { total: seen.size, warned: [...seen.values()].filter(Boolean).length };
 }
