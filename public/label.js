@@ -1,6 +1,6 @@
 // 라벨 사진에서 번호를 읽어 아래 칸에 대신 적습니다. 이 파일이 없어도 손으로 적으면 똑같이 됩니다.
 // 사진은 이 브라우저 안에서만 다룹니다. 판정은 하지 않고, 사람이 견줘 본 뒤 단추를 눌러야 확인합니다.
-import { checkItem } from '/check.js';
+import { checkItem, looksLike } from '/check.js';
 import { numbersIn } from '/label-reader.js';
 
 const LONGEST = 2000;
@@ -16,9 +16,12 @@ const sample = document.getElementById('sample');
 const total = Number(box.dataset.bytes);
 box.hidden = false;
 
-const rule = () => JSON.parse(pick.selectedOptions[0]?.dataset.rule || 'null');
+const ruleOf = (option) => JSON.parse(option?.dataset.rule || 'null');
+const rule = () => ruleOf(pick.selectedOptions[0]);
+// 물건을 고르지 않았으면 번호 모양으로 짐작합니다. 짐작은 고르는 칸에만 쓰고 판정에는 쓰지 않습니다.
+const guess = (value) => { const like = [...pick.options].filter((o) => looksLike(ruleOf(o), value)); return like.length === 1 ? like[0] : null; };
 // 앞자리만 적힌 공지는 어떤 글이든 '범위 밖'이 되므로, 앞자리까지 맞을 때만 모양이 맞다고 봅니다.
-const fits = (value) => { const r = rule(), result = r && checkItem(r, value); return result === 'target' || result === 'maybe' || (result === 'outside' && r.type !== 'prefix'); };
+const fits = (value) => { const r = rule(); if (!r) return Boolean(guess(value)); const result = checkItem(r, value); return result === 'target' || result === 'maybe' || (result === 'outside' && r.type !== 'prefix'); };
 const make = (tag, props = {}, ...inside) => { const el = Object.assign(document.createElement(tag), props); el.append(...inside); return el; };
 
 let worker = null, canvas = null, lines = [], slow, threads = '';
@@ -43,8 +46,10 @@ function picture(piece) {
 
 function use(value) {
   field.value = value;
+  const like = pick.value ? null : guess(value);
+  if (like) pick.value = like.value;
   for (const b of found.querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === value);
-  say(`${value}를 아래 칸에 적었어요. 사진과 한 글자씩 견줘 보세요.`);
+  say(`${value}를 아래 칸에 적었어요. 사진과 한 글자씩 견줘 보세요.${like ? ` ${like.text.split(':')[0]} 번호 모양이라 그 물건으로 골라 두었어요. 다르면 바꾸세요.` : ''}`);
   field.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
