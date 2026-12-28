@@ -4,7 +4,7 @@ import { brandOf, readAnswer, recalledAcross, saidBrand } from './answer.js';
 import { checkItem } from './check.js';
 import { find } from './find.js';
 import { MAX_CHARS, SAMPLE, noticesWithCode, readPasted } from './pasted.js';
-import { NOTICES_CHECKED_ON, notices, noticesAbout, pairs } from './recalls.js';
+import { KINDS_BY_CATEGORY, NOTICES_CHECKED_ON, notices, noticesAbout, pairs } from './recalls.js';
 import { brandPageOf, brands, kinds, kindOf } from './shelves.js';
 import { countSources } from './sources.js';
 import { answersAfterNotice, compareWeeks, countAnswers, weeksAfterNotice, weeksBefore } from './weeks.js';
@@ -72,7 +72,7 @@ export function createApp(api = createClient()) {
     const results = loaded.filter((d) => d.week_start === week);
     // 지금 API가 안 되거나 늦어 지난 값을 쓴 질문이 있으면, 그중 가장 오래된 시각
     const old = ok.filter((g) => g.fallback).map((g) => g.savedAt);
-    return { recalled: recalledAcross(results.map(readAnswer)), week, results, missing: questions.watch.length - results.length, savedAt: old.length ? Math.min(...old) : null };
+    return { recalled: recalledAcross(results.map(readAnswer)), week, results, missing: questions.watch.length - results.length, savedAt: old.length ? Math.min(...old) : null, receivedAt: ok.length ? Math.min(...ok.map((g) => g.savedAt)) : null };
   }
 
   /** 같은 질문의 지난 세 주 답과 견준 것. 못 불러온 주는 missing으로 센다. */
@@ -98,10 +98,20 @@ export function createApp(api = createClient()) {
     return { ...now, late: past.some((p) => p.missing > 0), rows, row: (pair) => rows.find((r) => r.pair.id === pair.id) };
   }
 
+  /** 첫 화면 합계를 GenRank 종류마다 나눈 것. 수 옆에 그 종류 화면을 이어 준다. */
+  function byKind(asked, rows, now) {
+    const keys = [...new Set(asked.map((q) => q.category).filter((k) => KINDS_BY_CATEGORY[k]))];
+    return keys.map((key) => {
+      const own = now.filter((r) => r.category === key);
+      return { key, rows: own, said: countAnswers(rows.map((r) => r.answers.filter((a) => a.category === key))), cited: countSources(own.flatMap((r) => r.sources)) };
+    });
+  }
+
   const pages = {
     async home() {
-      const { recalled, week, results, missing, savedAt, late, row, rows } = await board();
+      const { recalled, week, results, missing, savedAt, receivedAt, late, row, rows } = await board();
       const now = recalled.map((r) => row(r.pair));
+      const asked = results.map((r) => ({ slug: r.question.slug, text: r.question.text, category: r.question.categories?.[0] ?? null }));
       return {
         title: '중고 유모차 리콜 대상 확인, 라벨 사진으로 | 누가 그래',
         description: '라벨을 비추면 유모차, 카시트, 보조배터리, 전동킥보드가 정부 리콜 대상인지 견줘요. 리콜 공지 뒤에도 AI 답에 나온 모델과 그 답의 근거 글을 누가 썼는지도 보여 줘요.',
@@ -112,7 +122,7 @@ export function createApp(api = createClient()) {
           now, before: rows.filter((r) => !now.includes(r) && r.answers.length > 0).sort((a, b) => b.answers.length - a.answers.length),
           said: countAnswers(rows.map((r) => r.answers)),
           cited: countSources(recalled.flatMap((r) => r.sources)),
-          week, asked: results.map((r) => ({ slug: r.question.slug, text: r.question.text, category: r.question.categories?.[0] ?? null })), missing, late, savedAt, examples: questions.examples,
+          week, asked, byKind: byKind(asked, rows, now), missing, late, savedAt, receivedAt, examples: questions.examples,
         }),
       };
     },

@@ -15,7 +15,9 @@ const GENRANK = 'https://www.genrank.com/ko-kr';
 const day = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
 const list = (names) => names.join(', ');
 const shortDay = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${m}/${d}`; };
-const out = (url, text) => html`<a href="${safeUrl(url)}" rel="noopener nofollow" target="_blank">${text}<span class="sr"> (새 창)</span></a>`;
+/** 인용한 글에는 광고 글도 있어 nofollow를 붙인다. 자료의 출처인 GenRank와 공지 원문에는 붙이지 않는다. */
+const SOURCE = /^https:\/\/www\.(genrank\.com|safetykorea\.kr)\//;
+const out = (url, text) => html`<a href="${safeUrl(url)}" rel="${SOURCE.test(url) ? 'noopener' : 'noopener nofollow'}" target="_blank">${text}<span class="sr"> (새 창)</span></a>`;
 const genrankQuestion = (slug) => `${GENRANK}/q/${encodeURIComponent(slug)}`;
 const genrankName = (slug) => `${GENRANK}/e/${encodeURIComponent(slug)}`;
 const genrankKind = (key) => `${GENRANK}/c/${encodeURIComponent(key)}`;
@@ -114,17 +116,17 @@ const modelList = (rows, week, options) => html`<div class="tags"><p class="cols
 <ul class="models">${rows.map((r) => modelRow(r, week, options))}</ul></div>`;
 
 /** 찾은 사실. 모두 이번에 받은 답에서 센 값이고, 0이 아니면 그 수가 그대로 나온다. */
-function counted({ now, before, said, cited, asked, week }) {
+function counted({ now, before, said, cited, byKind, asked, week }) {
   const seen = [...now, ...before];
   if (!said.total) return '';
   const span = Math.max(...seen.map((r) => r.after.weeks));
   const steady = now.filter((r) => r.after.weeks === span && r.after.seen === span).length;
   return html`<p class="fact">공지가 나온 뒤${span > 1 && ` 최근 ${span}주 동안`} 이 모델들을 말한 AI 답 <b>${said.total}개</b> 중 리콜을 함께 말한 답은 <b>${said.warned}개</b>예요.</p>
-${countedKinds(asked)}
+<p class="fine">GenRank 원문: ${byKindLinks(byKind, (k) => k.said.total && `답 ${k.said.total}개 중 ${k.said.warned}개`)}</p>
 ${countedFrom({ asked, week })}
 <ul class="counted">
-${now.length > 0 && html`<li>이번 주 답에는 <b>모델 ${now.length}개</b>가 나왔어요.${span > 1 && steady > 0 && html` 그중 <b>${steady}개</b>는 공지 뒤 최근 ${span}주 내내 나왔어요.`}</li>`}
-${cited.total > 0 && html`<li>AI 답은 인터넷 글에 기대요. 이번 주 답들의 <b>근거 글 ${cited.total}개</b> 중 파는 곳이나 만든 회사가 쓴 글이 <b>${cited.seller}개</b>, 수수료나 협찬을 받았다고 적은 글이 <b>${cited.commission}개</b>예요.${cited.notOpened > 0 && ` ${cited.notOpened}개는 열어 보지 못했어요.`}${cited.notChecked > 0 && ` ${cited.notChecked}개는 아직 확인하지 않았어요.`}</li>`}
+${now.length > 0 && html`<li>이번 주 답에는 <b>모델 ${now.length}개</b>가 나왔어요.${span > 1 && steady > 0 && html` 그중 <b>${steady}개</b>는 공지 뒤 최근 ${span}주 내내 나왔어요.`}<br><span class="fine">GenRank 원문: ${byKindLinks(byKind, (k) => k.rows.length && `모델 ${k.rows.length}개${span > 1 ? ` 중 ${k.rows.filter((r) => r.after.weeks === span && r.after.seen === span).length}개` : ''}`)}</span></li>`}
+${cited.total > 0 && html`<li>AI 답은 인터넷 글에 기대요. 이번 주 답들의 <b>근거 글 ${cited.total}개</b> 중 파는 곳이나 만든 회사가 쓴 글이 <b>${cited.seller}개</b>, 수수료나 협찬을 받았다고 적은 글이 <b>${cited.commission}개</b>예요.${cited.notOpened > 0 && ` ${cited.notOpened}개는 열어 보지 못했어요.`}${cited.notChecked > 0 && ` ${cited.notChecked}개는 아직 확인하지 않았어요.`}<br><span class="fine">GenRank 원문: ${byKindLinks(byKind, (k) => k.cited.total && `근거 글 ${k.cited.total}개`)}</span></li>`}
 </ul>`;
 }
 
@@ -134,14 +136,17 @@ const countedFrom = ({ asked, week }) => html`<details class="from"><summary>센
 <ul class="links">${asked.map((q) => html`<li>${out(genrankQuestion(q.slug), q.text)}</li>`)}</ul>
 </details>`;
 
-/** 맨 위 숫자의 출처. 센 질문이 속한 GenRank 종류 화면들이다. */
-const countedKinds = (asked) => html`<p class="fine">출처 GenRank.com: ${[...new Set(asked.map((q) => q.category).filter((k) => KINDS_BY_CATEGORY[k]))].map((k, i) => html`${i > 0 && ', '}${out(genrankKind(k), kindName(k))}`)}</p>`;
+/** 합계를 GenRank 종류마다 나눈 수. 수마다 바로 옆에 그 종류 화면으로 가는 링크를 둔다. */
+const byKindLinks = (byKind, count) => byKind.filter(count).map((k, i) => html`${i > 0 && ', '}${out(genrankKind(k.key), kindName(k.key))} <span class="n">${count(k)}</span>`);
 
-const fallbackNote = (at) => html`<p class="note">지금 GenRank에서 답이 오지 않아 ${day(new Date(at + 9 * 3600e3).toISOString().slice(0, 10))}에 저장해 둔 값을 보여 줘요.</p>`;
+const dayOf = (at) => day(new Date(at + 9 * 3600e3).toISOString().slice(0, 10));
+const fallbackNote = (at) => html`<p class="note">지금 GenRank에서 답이 오지 않아 ${dayOf(at)}에 저장해 둔 값을 보여 줘요.</p>`;
+/** 평소에도 언제 받은 값인지, API가 멈추면 무엇이 나오는지 미리 적는다 */
+const receivedNote = (at) => html`<p class="fine">${dayOf(at)}에 GenRank API에서 받은 답이에요. API가 멈추면 마지막으로 받은 답과 그날을 여기에 적어요.</p>`;
 
 const pairLinks = () => html`<ul class="links">${pairs.map((p) => html`<li><a href="/m/${p.id}">${p.name}</a> <span class="tag">${p.kind}</span></li>`)}</ul>`;
 
-export function home({ now, before, said, cited, examples, week, missing, late, savedAt, asked }) {
+export function home({ now, before, said, cited, byKind, examples, week, missing, late, savedAt, receivedAt, asked }) {
   return html`
 <div class="split">
 <div class="side">
@@ -156,9 +161,9 @@ ${searchForm()}
 <section class="mine" id="mine" aria-label="내 물건" hidden></section>
 <section aria-labelledby="now">
 <h2 id="now">리콜된 뒤에도 AI 답에 나온 모델</h2>
-${savedAt && fallbackNote(savedAt)}
+${savedAt ? fallbackNote(savedAt) : receivedAt && receivedNote(receivedAt)}
 ${now.length + before.length > 0
-    ? html`${counted({ now, before, said, cited, asked, week })}
+    ? html`${counted({ now, before, said, cited, byKind, asked, week })}
 ${now.length > 0 && html`<h3>이번 주 답에 나온 모델 ${now.length}개</h3>${modelList(now, week)}`}
 ${before.length > 0 && html`<h3>지난 세 주에 나온 모델 ${before.length}개</h3>${modelList(before, week)}`}
 <p class="fine">이름을 누르면 근거 글과 GenRank의 답 원문이 나와요. 근거 글은 답 전체에 붙은 것이라 이 모델 얘기가 없는 글도 있어요.</p>`
@@ -430,11 +435,17 @@ ${labelForm({ pair, value })}
 <p class="fine">읽은 번호는 누르기 전에 라벨과 한 글자씩 견줘 보세요. 적은 번호는 저장하지 않아요. <a href="/label/NOTICE.txt">글자 읽는 프로그램 출처와 허가 조건</a></p>`;
 }
 
+/** 센 답이 있는 GenRank 종류 화면. 이번 주에 나온 답이 없으면 첫 화면으로 간다. */
+const shelfSource = (rows) => {
+  const keys = [...new Set(rows.flatMap((r) => r.answers.map((a) => a.category)).filter((k) => KINDS_BY_CATEGORY[k]))];
+  return keys.length ? keys.map((k, i) => html`${i > 0 && ', '}${kindLink(k)}`) : out(GENRANK, '출처: GenRank.com');
+};
+
 /** 브랜드와 종류 화면의 모델 목록. 첫 화면과 같은 카드라 숫자도 같다. */
 const shelfModels = ({ rows, week, missing, late, savedAt }) => html`
 ${savedAt && fallbackNote(savedAt)}
 ${week ? html`${modelList(rows, week, { shelf: false, open: rows.length < 3 })}
-<p class="fine">${day(week)} 주 답에서 셌어요. 근거 글은 답 전체에 붙은 것이라 이 모델 얘기가 없는 글도 있어요. ${out(GENRANK, '출처: GenRank.com')}</p>`
+<p class="fine">${day(week)} 주 답에서 셌어요. 근거 글은 답 전체에 붙은 것이라 이 모델 얘기가 없는 글도 있어요. ${shelfSource(rows)}</p>`
     : html`<p class="empty">지금은 AI 답을 불러오지 못했어요. 리콜 대상 확인은 지금도 돼요.</p><ul class="links">${rows.map((r) => html`<li><a href="/m/${r.pair.id}">${r.pair.name}</a></li>`)}</ul>`}
 ${missing > 0 && week && html`<p class="note">질문 ${missing}개는 불러오지 못해 빠졌어요.</p>`}
 ${late && html`<p class="note">지난 주 답 일부를 지금 불러오지 못해, 모두 받은 주만 셌어요.</p>`}`;
@@ -520,7 +531,7 @@ ${pair.earlier && html`<div><dt>앞선 공지</dt><dd>${out(pair.earlier.notice.
 <h2>이번 주에 이 이름을 말한 AI</h2>
 ${savedAt && fallbackNote(savedAt)}
 ${afterNotice(row.after) && html`<p><b>${afterNotice(row.after)}</b>${said && html`<br>${citedLine(row.cited)}`}</p>`}
-${row.answers.length > 0 && html`<p>공지가 나온 뒤 이 이름이 나온 답 <b>${row.answers.length}개</b> 중 리콜을 함께 말한 답은 <b>${row.answers.filter((a) => a.warned).length}개</b>예요.</p>
+${row.answers.length > 0 && html`<p>공지가 나온 뒤 이 이름이 나온 답 <b>${row.answers.length}개</b> 중 리콜을 함께 말한 답은 <b>${row.answers.filter((a) => a.warned).length}개</b>예요. <span class="fine">${kindLink(row.answers[0].category)}</span></p>
 <details><summary>센 답 ${row.answers.length}개의 원문</summary>${answerList(row.answers)}</details>`}
 ${said ? html`<ul class="links">${said.questions.map((x) => html`<li><a href="/q/${x.slug}">${x.text}</a><br><span class="fine">${list(x.ais)}. ${out(genrankQuestion(x.slug), '출처: GenRank.com')}</span></li>`)}</ul>
 <p class="fine">GenRank.com에서 ${said.brand && html`${out(genrankName(said.brand.slug), `${said.brand.name} 보기`)}, `}${out(genrankKind(said.category), `${pair.kind} 종류 보기`)}</p>
