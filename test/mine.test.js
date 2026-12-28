@@ -60,8 +60,8 @@ test('첫 화면 카드: 질문과 브랜드가 GenRank로 이어지고 주와 �
   const app = await open();
   try {
     const html = await (await app.get('/')).text();
-    assert.match(html, /1월 4일 주에 말한 AI/);
-    assert.match(html, /질문: <a href="https:\/\/www\.genrank\.com\/ko-kr\/q\/baby-strollers-best-strollers"/);
+    assert.match(html, /1\/4 주 [^<]*Claude/);
+    assert.match(html, /<li><a href="https:\/\/www\.genrank\.com\/ko-kr\/q\/baby-strollers-best-strollers"/);
     assert.match(html, /<button[^>]* data-save data-id="stokke-yoyo3"[^>]* data-week="2026-01-04"[^>]* hidden>/);
     assert.match(html, /<section class="mine" id="mine"[^>]* hidden>/);
     const res = await app.get('/now.json');

@@ -220,11 +220,15 @@ test('라벨 화면: 손으로 적는 칸은 늘 있고, 고른 모델이면 결
 
 test('다른 화면의 보안 규칙은 라벨 화면 때문에 느슨해지지 않는다', async () => {
   const get = await serve(client());
-  for (const p of ['/', '/about', '/m/stokke-yoyo3']) {
+  for (const p of ['/about', '/m/stokke-yoyo3', '/q/baby-strollers-best-strollers', '/read']) {
     const res = await get(p);
     assert.ok(!res.headers.get('content-security-policy').includes('wasm'));
     assert.equal(res.headers.get('cross-origin-embedder-policy'), null);
   }
+  const home = (await get('/')).headers.get('content-security-policy');
+  assert.match(home, /wasm-unsafe-eval/);
+  assert.match(home, /connect-src 'self'(;|$)/);
+  assert.ok(!/unsafe-inline|'unsafe-eval'/.test(home));
 });
 
 test('글자 읽는 프로그램: 라벨 화면이 쓰는 파일이 모두 열리고, 큰 파일은 눌러서 준다', async () => {

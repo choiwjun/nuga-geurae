@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkItem } from '../src/check.js';
-import { findPair, notices, pairs, pairsForQuery, plainText, searchNotices } from '../src/recalls.js';
+import { findPair, notices, pairs, pairsForQuery, plainText, saysRecall, searchNotices } from '../src/recalls.js';
 import { describeSource, sameUrlKey } from '../src/sources.js';
 import { brandOf, readAnswer, shortName } from '../src/answer.js';
 import { answers } from './fake-genrank.js';
@@ -117,4 +117,9 @@ test('못 연 글은 안내를 못 찾은 글과 따로 센다', () => {
   const pages = describeSource({ url: 'https://www.pwice.com/best-power-banks/', domain: 'pwice.com', type: 'other' });
   assert.equal(pages.status, 'not_opened');
   assert.match(pages.why, /403/);
+});
+
+test('답이 리콜을 말했는지는 다섯 낱말로만 본다', () => {
+  for (const t of ['**리콜** 대상입니다', '회수 중입니다', '결함이 있어', '무상수리를 받으세요', '무상 수리', '사용 중지', '사용중지', 'Recall notice']) assert.ok(saysRecall(t), t);
+  for (const t of ['가볍고 접기 쉽습니다', '화재에 강한 셀', '[좋은 유모차](https://example.com/recall)', '무상 배송']) assert.ok(!saysRecall(t), t);
 });

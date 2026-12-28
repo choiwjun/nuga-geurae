@@ -53,5 +53,14 @@ test('라벨 번호로 공지 찾기: 글자까지 같을 때만', () => {
   assert.equal(noticesWithCode('a1642').pairs[0].id, 'anker-maggo-10k');
   assert.equal(noticesWithCode('B721R007 21001').pairs[0].id, 'rolligogo-e350lite');
   const none = noticesWithCode('A164');
-  assert.equal(none.pairs.length + none.notices.length, 0);
+  assert.equal(none.pairs.length + none.notices.length + none.shaped.length, 0);
+});
+
+test('물건을 고르지 않은 번호: 모양이 같은 공지를 되묻고, 찾지 못했다고 하지 않는다', () => {
+  for (const v of ['142AA0062238', '142AA0099999']) {
+    const got = noticesWithCode(v);
+    assert.deepEqual(got.shaped.map((p) => p.id), ['stokke-yoyo3'], v);
+    assert.equal(got.pairs.length, 0);
+  }
+  assert.deepEqual(noticesWithCode('2023-01-01').shaped, []);
 });

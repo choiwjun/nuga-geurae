@@ -8,7 +8,7 @@ import { createClient } from '../src/genrank.js';
 import { createApp } from '../src/server.js';
 import { pairs } from '../src/recalls.js';
 import { countSources } from '../src/sources.js';
-import { compareWeeks, sameName, weeksAfterNotice, weeksBefore } from '../src/weeks.js';
+import { answersAfterNotice, compareWeeks, countAnswers, sameName, weeksAfterNotice, weeksBefore } from '../src/weeks.js';
 import { startFake } from './fake-genrank.js';
 
 const SLUG = 'baby-strollers-best-strollers';
@@ -130,7 +130,11 @@ test('첫 화면: 공지 뒤 몇 주나 나왔는지와 근거 글을 쓴 곳이
   const { text, cache } = await page(client({ perMinute: 1000 }), '/');
   assert.match(text, /리콜 공지 뒤 최근 3주 중 2주 답에 나왔어요/);
   assert.match(text.replace(/<[^>]+>/g, ''), /근거 글 2개: 파는 곳·만든 회사 1 · 수수료 안내 0 · 확인 전 1/);
-  assert.match(text, /리콜 공지가 있는 <b>모델 1개<\/b>가/);
+  assert.match(text, /이번 주 답에는 <b>모델 1개<\/b>가/);
+  const plain = text.replace(/<[^>]+>/g, '');
+  const [, total, warned] = plain.match(/말한 AI 답 (\d+)개 중 리콜을 함께 말한 답은 (\d+)개/);
+  assert.equal(Number(warned), 0);
+  assert.ok(Number(total) > 0);
   assert.ok(!text.includes('주 내내'));
   assert.ok(text.indexOf('href="/read"') > text.indexOf('class="models"'));
   assert.match(cache, /public/);
@@ -141,6 +145,22 @@ test('첫 화면: 지난 주 답을 못 불러오면 주 수를 적지 않고 �
   api.pastResults = async () => { throw new Error('x'); };
   const { text, cache } = await page(api, '/');
   assert.ok(!text.includes('리콜 공지 뒤 최근'));
-  assert.match(text, /모두 받은 주만 셌어요/);
+  assert.match(text, /주 수는 모두 받은 주만, 답 수는 받은 답만 셌어요/);
   assert.equal(cache, 'no-store');
+});
+
+test('리콜을 말한 답 세기: 공지 뒤 답만, 모델을 말한 답만, 두 모델을 말한 답은 한 번만', () => {
+  const [yoyo, dragonfly] = ['stokke-yoyo3', 'bugaboo-dragonfly'].map((id) => ({ ...pairs.find((p) => p.id === id) }));
+  yoyo.notice = { ...yoyo.notice, announced: '2025-12-28' };
+  const answer = (week_start, ...texts) => ({
+    week_start, models: [], question: { slug: 'q', text: '질문', categories: ['products-baby-strollers'] },
+    responses: texts.map((response_text, i) => ({ model_id: ['anthropic/claude-haiku-5.5', 'google/gemini-3.5-flash-lite', 'openai/gpt-6-luna'][i], response_text, status: 'ok', entities: [], citations: [] })),
+  });
+  const rounds = [
+    answer('2026-01-04', '스토케 요요3와 부가부 드래곤플라이를 권합니다.', '스토케 요요3는 회수 공지가 있으니 번호를 확인하세요.', '리콜을 확인하세요.'),
+    answer('2025-12-28', '스토케 요요3를 권합니다.'),
+  ];
+  const own = answersAfterNotice(yoyo, rounds);
+  assert.deepEqual(own.map((a) => [a.week, a.ai, a.warned]), [['2026-01-04', 'Claude', false], ['2026-01-04', 'Gemini', true]]);
+  assert.deepEqual(countAnswers([own, answersAfterNotice(dragonfly, rounds)]), { total: 2, warned: 1 });
 });
