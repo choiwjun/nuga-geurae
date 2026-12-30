@@ -21,6 +21,13 @@ export class GenRankError extends Error {
   }
 }
 
+/** 200이어도 답의 꼴이 아니면(빈 글, 점검 화면) 저장해 둔 값을 덮지 않게 거른다 */
+function usable(url, body) {
+  const end = new URL(url).pathname.split('/').at(-1);
+  if (end === 'results') return Array.isArray(body?.responses) && Boolean(body.week_start && body.question?.slug);
+  return Array.isArray(body?.[end]);
+}
+
 export function createClient({
   key = process.env.GENRANK_API_KEY,
   base = process.env.GENRANK_BASE_URL || 'https://www.genrank.com/api/v2',
@@ -81,7 +88,9 @@ export function createClient({
       if (body.code === 'WEEK_NOT_MEASURED') return { at: now(), etag: null, body: null };
       throw new GenRankError(body.code || `HTTP_${res.status}`, res.status, retry);
     }
-    return { at: now(), etag: res.headers.get('etag'), body: await res.json() };
+    const body = await res.json().catch(() => null);
+    if (!usable(url, body)) throw new GenRankError('BAD_ANSWER', 502);
+    return { at: now(), etag: res.headers.get('etag'), body };
   }
 
   const urlOf = (pathname, params) => `${base}${pathname}?${new URLSearchParams({ language: 'ko', ...params })}`;
