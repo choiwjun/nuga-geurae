@@ -40,7 +40,7 @@ AI에게 따로 받은 답이 있으면 [붙여 넣어서](https://preview-uiyj-
 
 써 보기: https://preview-uiyj--nuga-geurae.amplify.app (로그인 없음)
 
-시연 영상(1분 8초, 공개 주소에서 찍음): https://youtu.be/sjV8arOEWug
+시연 영상(54초, 공개 주소에서 찍음): https://youtu.be/jxpz-GNKpNo
 
 휴대폰 화면: 폭 320~1280px 여덟 가지에서 가로 넘침 0px, 가장 낮은 글자 대비 5.94 대 1 ([잰 값](docs/phone.md), [화면 그림](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens.png))
 
@@ -55,7 +55,7 @@ AI에게 따로 받은 답이 있으면 [붙여 넣어서](https://preview-uiyj-
 | 디자인과 만듦새 | 화면 그림 [320](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/320.png), [390](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/390.png), [430](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/430.png), [768](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/768.png), [1280](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/1280.png), [잰 값](docs/phone.md) | 320~899px 한 칸, 900px부터 두 칸. 폭 여덟 가지의 가로 넘침과 글자 대비 | `public/style.css`, `scripts/measure-phone.js` |
 | 검색 노출 | [sitemap.xml](https://preview-uiyj--nuga-geurae.amplify.app/sitemap.xml) | 질문 11개, 모델 10개, [물건 종류](https://preview-uiyj--nuga-geurae.amplify.app/k/strollers) 5개, [브랜드](https://preview-uiyj--nuga-geurae.amplify.app/b/stokke) 10개마다 주소, 제목, 설명, 미리보기 그림. 본문은 첫 HTML에 있음 | `src/views.js`, `src/shelves.js`, `src/server.js`, `public/og/` |
 | GenRank.com 연결 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/)의 숫자와 모델 목록 | 합계 네 가지(답, 리콜을 말한 답, 모델, 근거 글)마다 바로 아래에 GenRank 물건 종류 화면 링크, 센 답은 모델마다 질문 원문과 측정한 주로, 브랜드 화면이 있는 모델은 브랜드로 이어짐 | `src/views.js` |
-| 안정성 | [API가 멈췄을 때 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/api-down.png) | API가 늦거나 멈추면 저장해 둔 값을 보여 주고 그날을 적음. 저장한 값도 없으면 라벨 번호 확인은 된다고 적음 | `src/genrank.js`, `test/server.test.js`, `test/mine.test.js` |
+| 안정성 | [API가 멈췄을 때 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/api-down.png) | API가 늦거나 멈추거나 답의 꼴이 다르면 저장해 둔 값을 보여 주고 그날을 적음. 저장한 값도 없으면 라벨 번호 확인은 된다고 적음 | `src/genrank.js`, `test/server.test.js`, `test/mine.test.js` |
 
 ## 실행
 
