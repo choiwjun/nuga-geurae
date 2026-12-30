@@ -143,6 +143,26 @@ test('API가 멈추면 저장해 둔 값을 쓰고 그렇다고 적는다', asyn
   } finally { fake.state.mode = 'ok'; }
 });
 
+test('200인데 답의 꼴이 아니면 저장해 둔 값을 지키고, 없으면 못 불러왔다고 적는다', async () => {
+  const slug = 'baby-strollers-best-strollers';
+  const api = client();
+  const get = await serve(api);
+  await get(`/q/${slug}`);
+  clock += 7 * HOUR;
+  try {
+    for (const mode of ['broken', 'html']) {
+      fake.state.mode = mode;
+      assert.match(await (await get(`/q/${slug}`)).text(), /저장해 둔 값/);
+      const cold = await serve(client({ dir: path.join(dir, `empty-${mode}`) }));
+      assert.equal((await cold(`/q/${slug}`)).status, 503);
+      for (const page of ['/', '/m/stokke-yoyo3?v=142AA0062238']) assert.equal((await cold(page)).status, 200, page);
+    }
+  } finally { fake.state.mode = 'ok'; }
+  const back = await api.results(slug);
+  assert.equal(back.fallback, false);
+  assert.equal(back.data.week_start, '2026-01-04');
+});
+
 test('API가 느리면 지난 값을 먼저 보여 주고, 늦게 온 답은 다음에 쓴다', async () => {
   const api = client({ patience: 50 });
   await api.results('baby-strollers-best-strollers');

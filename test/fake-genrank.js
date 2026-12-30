@@ -41,6 +41,8 @@ export async function startFake() {
     const send = (status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(body && JSON.stringify(body)); };
     if (state.mode === 'slow') return void setTimeout(() => { state.mode = 'ok'; server.emit('request', req, res); }, 300);
     if (state.mode === 'down') return send(503, { error: 'x', code: 'UNAVAILABLE' }, { 'Retry-After': '5' });
+    if (state.mode === 'broken') return send(200, { message: '점검 중' }, { ETag: '"bad"' });
+    if (state.mode === 'html') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<h1>점검 중</h1>'); }
     if (state.mode === 'limited') return send(429, { error: 'x', code: 'RATE_LIMITED' }, { 'Retry-After': '30' });
     if (req.headers.authorization !== 'Bearer test-key') return send(401, { error: 'x', code: 'UNAUTHORIZED' });
     const slug = url.pathname.match(/\/questions\/([^/]+)\/results$/)?.[1];
