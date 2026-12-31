@@ -80,10 +80,27 @@ export const noticeName = ({ brand, item }) => `${/\p{L}/u.test(brand) && !item.
 export const kindName = (key) => (KINDS_BY_CATEGORY[key] ?? ['이 물건']).join('·');
 export const kindLink = (key) => out(genrankKind(key), `GenRank.com에서 ${kindName(key)} 종류 보기`);
 
+/** 확인표의 첫 목소리: 이 모델을 말한 AI 답과 그중 리콜을 말한 답. GenRank에서 받은 답이 하나도 없으면 비운다. */
+export const heard = (row, week) => week && { name: row.pair.name, week, said: row.answers.length, warned: row.answers.filter((a) => a.warned).length, kind: row.answers[0]?.category };
+const heardAt = (kind) => (KINDS_BY_CATEGORY[kind] ? genrankKind(kind) : GENRANK);
+/** 이름에 을이나 를을 붙인다. 숫자나 영어로 끝나는 이름은 모두 모음으로 읽힌다(요요3 쓰리, 에어2 투, FD 에프디). */
+const withObject = (name) => {
+  const last = name.charCodeAt(name.length - 1) - 0xac00;
+  return name + (last >= 0 && last < 11172 && last % 28 ? '을' : '를');
+};
+/** 물건을 고르는 칸마다 적어 두는 같은 값. 고르면 첫 화면의 띠가 이 값으로 바뀐다. */
+export const heardData = (h) => h && html` data-of="${withObject(h.name)}" data-said="${h.said}" data-warned="${h.warned}" data-at="${heardAt(h.kind)}"`;
+/** 확인표 맨 위의 띠. 화면을 열 때마다 GenRank API의 답에서 센 값이다. */
+export const aiSays = ({ name, said, warned, week, kind }) => html`<div class="ai">
+<h2>AI가 그래</h2><p>${out(heardAt(kind), 'GenRank.com')} ${shortDay(week)} 주</p>
+<dl><div><dt><span class="of">${withObject(name)}</span> 말한 답</dt><dd><b class="said">${said}</b>개</dd></div>
+<div${said === 0 && ' hidden'}><dt>그중 리콜을 말한 답</dt><dd><b class="warned">${warned}</b>개</dd></div></dl>
+</div>`;
+
 const dayOf = (at) => day(new Date(at + 9 * 3600e3).toISOString().slice(0, 10));
 export const fallbackNote = (at) => html`<p class="note">지금 GenRank에서 답이 오지 않아 ${dayOf(at)}에 저장해 둔 값을 보여 줘요.</p>`;
 /** 평소에도 언제 받은 값인지, API가 멈추면 무엇이 나오는지 미리 적는다 */
-export const receivedNote = (at) => html`<p class="fine">${dayOf(at)}에 GenRank API에서 받은 답이에요. API가 멈추면 마지막으로 받은 답과 그날을 여기에 적어요.</p>`;
+export const receivedNote = (at) => html`<p class="fine">${dayOf(at)}에 GenRank API에서 받은 답이에요. 새 주 답이 나오면 다시 세고, API가 멈추면 마지막으로 받은 답과 그날을 여기에 적어요.</p>`;
 
 /** 저장 단추. 저장하는 순간의 주와 공지 번호를 기준으로 적어 두고, 그 뒤에 달라진 것을 알려 준다. */
 export const saveButton = ({ pair, name, week, known, result }) => html`<button class="plain" type="button" data-save data-id="${pair?.id ?? ''}" data-name="${pair?.name ?? name}" data-week="${week ?? ''}" data-notices="${(pair ? noticesAbout(pair) : known).join(',')}" data-result="${decided(result) ? result : ''}" hidden>내 물건으로 저장</button>`;

@@ -1,9 +1,10 @@
-// 확인표 화면. 번호 하나를 가로로 갈라 위쪽 반은 파는 사람이 사기 전에(/ask), 아래쪽 반은 사는 사람이 받는 날에(/tag) 읽는다.
+// 확인표 화면. 맨 위에는 AI 답에서 센 수(GenRank), 그 아래에는 가로로 가른 번호 하나가 있다.
+// 번호의 위쪽 반은 파는 사람이 사기 전에(/ask), 아래쪽 반은 사는 사람이 받는 날에(/tag) 읽는다.
 import { html } from './html.js';
 import { pairs } from './recalls.js';
 import { checkItem, todayKst } from './check.js';
 import { joined, perUnit, tailLength, withFixed } from './tag.js';
-import { SAMPLE_PAIR, contactLine, day, fallbackNote, kindLink, lookAgain, message, onLabel, out, sampleLabel, saveButton, scan, scanNote } from './parts.js';
+import { SAMPLE_PAIR, aiSays, contactLine, day, fallbackNote, heard, lookAgain, message, onLabel, out, sampleLabel, saveButton, scan, scanNote } from './parts.js';
 
 const RESULT = {
   target: { stamp: '리콜 대상', tone: 'bad', said: '리콜 대상이에요', told: '리콜 대상으로 나왔어요' },
@@ -20,14 +21,19 @@ const stub = (side, { words, form, ...rest }) => {
   return html`<section class="stub ${side}${!rest.digits && ' blank'}">${side === 'up' ? [text, box, cut] : [cut, text, box]}</section>`;
 };
 
-/** 확인표 한 장. state는 두 반쪽의 사이: apart(아직), joined(이어짐), differ(다름) */
-export const ticket = ({ state = 'joined', big = true, places, up, down }) => html`<div class="ticket ${state}${big && ' big'} p${places}">
+/** 확인표 한 장: AI가 그래, 파는 사람이 그래, 라벨이 그래. state는 두 반쪽의 사이: apart(아직), joined(이어짐), differ(다름) */
+export const ticket = ({ ai, state = 'joined', big = true, places, up, down }) => html`<div class="ticket ${state}${big && ' big'} p${places}">
+${ai && aiSays(ai)}
 ${stub('up', { places, ...up })}
 ${stub('down', { places, ...down })}
 </div>`;
 
 export const stamp = ({ result }) => html`<b class="stamp ${RESULT[result].tone}">${RESULT[result].stamp}</b>`;
 const dated = (pair) => pair.check.type === 'bought-by';
+/** 마지막 목소리. 산 날짜는 라벨이 아니라 영수증에 있다. */
+export const lastWord = (pair) => (dated(pair) ? '영수증이 그래' : '라벨이 그래');
+/** 아직 비어 있는 아래 반쪽을 파는 사람에게 보여 줄 때 */
+const waiting = (pair) => html`<h2>${lastWord(pair)}</h2><p>받는 날 사는 사람이 읽을 반쪽이에요.</p>`;
 const thing = (pair) => (pair.part ? `${pair.name} ${pair.part}` : pair.name);
 
 /** 반쪽에 적힌 것을 글로. 인증번호와 산 날짜는 다 적고, 물건마다 다른 번호는 끝자리만 적는다. */
@@ -78,14 +84,15 @@ export const askList = () => html`
 <p class="fine">목록에 없는 물건은 <a href="/label">라벨 번호로 공지 찾기</a>에서 찾아보세요.</p>`;
 
 /** 파는 사람 화면 1: 라벨을 읽는다 */
-export const askPage = ({ pair, typed }) => html`
+export const askPage = ({ pair, typed, ai }) => html`
 <h1>${thing(pair)}의 ${dated(pair) ? '산 날짜를' : '라벨 번호를'} <span class="line">부탁받으셨나요?</span></h1>
 <p class="lead">${dated(pair) ? '처음 산 날짜를 적으면' : '라벨을 비추면'} 리콜 대상인지 바로 나와요. 대상이면 어디서 고치거나 바꾸는지도 알려 드려요.</p>
 ${ticket({
+    ai,
     state: 'apart',
     places: tailLength(pair.check),
-    up: { id: 'live', words: html`<h2>파는 사람이 읽는 반쪽</h2>`, form: readForm(pair, { action: `/ask/${pair.id}`, button: '확인표 만들기', typed, fills: 'live' }) },
-    down: { words: html`<h2>받는 날, 사는 사람이 읽을 반쪽</h2>` },
+    up: { id: 'live', words: html`<h2>파는 사람이 그래</h2><p>사기 전에 읽는 반쪽이에요.</p>`, form: readForm(pair, { action: `/ask/${pair.id}`, button: '확인표 만들기', typed, fills: 'live' }) },
+    down: { words: waiting(pair) },
   })}
 <h2>사는 사람에게 가는 것</h2>
 <p>${perUnit(pair.check) ? '번호의 끝 세 자리' : dated(pair) ? '산 날짜' : '라벨의 인증번호나 모델 번호'}, 대상인지 여부, 확인한 날. 보내기 전에 먼저 보여 드려요.</p>
@@ -94,14 +101,15 @@ ${onLabel(pair) && scanNote}
 <p class="fine">대상: ${pair.target} ${out(pair.notice.url, `${day(pair.notice.announced)} 리콜 공지`)}</p>`;
 
 /** 파는 사람 화면 2: 만든 반쪽을 보낸다 */
-export const askedPage = ({ pair, tag, token, base }) => html`
+export const askedPage = ({ pair, tag, token, base, ai }) => html`
 <h1>${thing(pair)}, <span class="line">${RESULT[tag.result].said}</span></h1>
 <p class="lead">${bad(tag) ? '팔기 전에 할 일이 있어요. 아래에 적어 두었어요.' : '이제 사는 사람에게 반쪽을 보내세요.'}</p>
 ${ticket({
+    ai,
     state: 'apart',
     places: tailLength(pair.check),
-    up: { digits: tag.tail, words: html`<h2>파는 사람이 읽은 반쪽</h2><p>${stamp(tag)}</p><p>${readOut(pair, tag)}<br><span class="fine">${day(tag.on)} 확인</span></p>` },
-    down: { words: html`<h2>받는 날, 사는 사람이 읽을 반쪽</h2>` },
+    up: { digits: tag.tail, words: html`<div class="whose"><h2>파는 사람이 그래</h2>${stamp(tag)}</div><p>${readOut(pair, tag)}<br><span class="fine">${day(tag.on)}, 사기 전 반쪽</span></p>` },
+    down: { words: waiting(pair) },
   })}
 ${bad(tag) && html`<section>
 <h2>대상이면 할 일</h2>
@@ -116,20 +124,12 @@ ${message(`send-${pair.id}`, replyMessage(pair, tag, token, base), { send: '반�
 <p class="go"><a href="/ask/${pair.id}">다시 읽기</a><a href="/tag/${pair.id}?r=${token}">사는 분이신가요? 받은 표 열기</a></p>
 </section>`;
 
-/** 네 목소리. AI와 파는 사람은 말하고, 공지는 기준을 정하고, 라벨이 마지막에 정한다. */
-const voices = ({ pair, seller, mine, row, week, savedAt }) => {
-  const warned = row.answers.filter((a) => a.warned).length;
-  return html`<section>
-<h2>누가 뭐래?</h2>
-<dl class="voices">
-<div><dt>AI가 그래</dt><dd>${row.answers.length > 0 ? html`리콜 공지 뒤 이 이름을 말한 AI 답 <b>${row.answers.length}개</b> 중 리콜을 함께 말한 답은 <b>${warned}개</b>예요. <span class="fine">출처: ${kindLink(row.answers[0].category)}</span>` : week ? '최근 네 주 답에서는 이 이름을 찾지 못했어요.' : '지금은 AI 답을 불러오지 못했어요.'}</dd></div>
-<div><dt>공지가 그래</dt><dd>대상은 ${pair.target.replace(/\.$/, '')}. <span class="fine">${out(pair.notice.url, `${day(pair.notice.announced)} 리콜 공지`)}</span></dd></div>
-<div><dt>파는 사람이 그래</dt><dd>${readOut(pair, seller)}, ${RESULT[seller.result].said}. ${seller.fixed === true && '교환이나 수리를 받았다고 했어요. '}${seller.fixed === false && '교환이나 수리는 아직이라고 했어요. '}<span class="fine">${day(seller.on)}</span></dd></div>
-<div class="last"><dt>${dated(pair) ? '영수증이' : '라벨이'} 그래</dt><dd>${mine ? html`${readOut(pair, mine)}, <b>${RESULT[mine.result].said}</b>. <span class="fine">${day(mine.on)}</span>` : '아직 안 읽었어요. 받는 날 읽은 값이 마지막 답이에요.'}</dd></div>
-</dl>
-${savedAt && fallbackNote(savedAt)}
+/** 대상을 정한 것은 공지다. 표 아래에 그 기준과 원문을 적는다. */
+const noticeSays = ({ pair, week, savedAt }) => html`<section>
+<h2>공지가 그래</h2>
+<p>대상은 ${pair.target.replace(/\.$/, '')}. <span class="fine">${out(pair.notice.url, `${day(pair.notice.announced)} 리콜 공지`)}</span></p>
+${savedAt ? fallbackNote(savedAt) : !week && html`<p class="note">지금은 AI 답을 불러오지 못했어요. 번호는 그대로 맞춰 볼 수 있어요.</p>`}
 </section>`;
-};
 
 /** 두 반쪽을 견준 말. 끝자리가 같다는 것까지만 말하고, 같은 물건이라고 하지 않는다. */
 function compared(pair, seller, mine) {
@@ -154,19 +154,20 @@ const SAMPLE = html`<p class="note"><b>견본이에요.</b> 실제 판매자가 
 export function tagPage({ pair, seller, mine, token, typed, sample, tries, ...rest }) {
   const here = `/tag/${pair.id}?r=${token}${sample ? '&sample=1' : ''}`;
   const both = mine && compared(pair, seller, mine);
-  const up = { digits: seller.tail, words: html`<h2>${sample ? '견본 판매자가' : '파는 사람이'} 읽은 반쪽</h2><p>${stamp(seller)}</p><p>${readOut(pair, seller)}<br><span class="fine">${day(seller.on)} 확인</span></p>` };
+  const fixed = seller.fixed === null ? '' : seller.fixed ? '교환이나 수리를 받았대요' : '교환이나 수리는 아직이래요';
+  const up = { digits: seller.tail, words: html`<div class="whose"><h2>${sample ? '견본 판매자가' : '파는 사람이'} 그래</h2>${stamp(seller)}</div><p>${readOut(pair, seller)}${fixed && html`<br>${fixed}`}<br><span class="fine">${day(seller.on)}, 사기 전 반쪽</span></p>` };
   const down = mine
-    ? { digits: mine.tail, words: html`<h2>내가 읽은 반쪽</h2><p>${stamp(mine)}</p><p>${readOut(pair, mine)}<br><span class="fine">${day(mine.on)} 확인</span></p>` }
-    : { id: 'live', words: html`<h2>받는 날, 내가 읽을 반쪽</h2>`, form: readForm(pair, { action: here, button: '맞춰 보기', typed, fills: 'live' }) };
+    ? { digits: mine.tail, words: html`<div class="whose"><h2>${lastWord(pair)}</h2>${stamp(mine)}</div><p>${readOut(pair, mine)}<br><span class="fine">${day(mine.on)}, 받는 날 반쪽</span></p>` }
+    : { id: 'live', words: html`<h2>${lastWord(pair)}</h2><p>받는 날 내가 읽을 반쪽이에요. 이 값이 마지막 답이에요.</p>`, form: readForm(pair, { action: here, button: '맞춰 보기', typed, fills: 'live' }) };
   return html`
 ${sample && SAMPLE}
 <h1>${both ? both.head : html`${thing(pair)}, <span class="line">파는 사람은 ${bad(seller) ? '대상이래요' : '대상이 아니래요'}</span>`}</h1>
 <p class="lead">${both ? both.text : `${readOut(pair, seller)}. 받는 날 ${dated(pair) ? '영수증 날짜를 적어' : '라벨을 비춰'} 나머지 반쪽을 맞춰 보세요.`}</p>
-${ticket({ state: both?.state ?? 'apart', places: tailLength(pair.check), up, down })}
+${ticket({ ai: heard(rest.row, rest.week), state: both?.state ?? 'apart', places: tailLength(pair.check), up, down })}
 ${sample && html`<div class="try">${!mine && sampleLabel('견본 라벨 비춰 보기')}<p class="fine">견본 라벨의 번호는 142AA0062238이라 다르고, 142AA0062239를 적으면 이어져요.</p><p class="go"><a href="${here}&b=${tries.same}">이어진 표 보기</a><a href="${here}&b=${tries.other}">다른 표 보기</a></p></div>`}
 ${mine && html`<p class="go"><a href="${here}">다시 맞춰 보기</a>${saveButton({ pair, week: rest.week, result: mine.result })}</p>`}
 ${bad(mine ?? seller) && html`<section><h2>대상이면 할 일</h2>${seller.fixed === true && html`<p>파는 사람은 교환이나 수리를 받았다고 했어요. 내역을 함께 보여 달라고 하세요.</p>`}${todo(pair)}</section>`}
-${voices({ pair, seller, mine, ...rest })}
+${noticeSays({ pair, ...rest })}
 <p class="fine">받은 반쪽은 보낸 사람이 적은 것이고 저희가 보증하지 않아요. 그래서 받는 날 ${dated(pair) ? '영수증을' : '실물 라벨을'} 한 번 더 읽어요.${!mine && ' 적은 값은 견주는 데만 쓰고 저장하지 않아요.'}</p>
 ${!mine && onLabel(pair) && scanNote}`;
 }

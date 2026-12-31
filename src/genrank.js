@@ -96,13 +96,13 @@ export function createClient({
   const resultsPath = (slug) => `/questions/${encodeURIComponent(slug)}/results`;
 
   /** → { data, savedAt, fallback } fallback이 true면 API가 안 돼 지난 값을 쓴 것 */
-  async function get(pathname, params = {}, { fresh = FRESH_MS, spare = false } = {}) {
+  async function get(pathname, params = {}, { fresh = FRESH_MS, spare = false, wait = patience } = {}) {
     const url = urlOf(pathname, params);
     const old = await saved(url);
     if (old && now() - old.at < fresh) return { data: old.body, savedAt: old.at, fallback: false };
     if (!flying.has(url)) flying.set(url, request(url, old, spare).then((entry) => { keep(url, entry); return entry; }).finally(() => flying.delete(url)));
     let timer;
-    const slow = old && new Promise((_, no) => { timer = setTimeout(() => no(new GenRankError('SLOW', 503)), patience); });
+    const slow = old && new Promise((_, no) => { timer = setTimeout(() => no(new GenRankError('SLOW', 503)), wait); });
     try {
       const entry = await (old ? Promise.race([flying.get(url), slow]) : flying.get(url));
       return { data: entry.body, savedAt: entry.at, fallback: false };
@@ -113,8 +113,9 @@ export function createClient({
   }
 
   return {
-    async results(slug) {
-      const got = await get(resultsPath(slug));
+    /** wait: 저장해 둔 답이 있을 때 새 답을 기다리는 시간(ms) */
+    async results(slug, wait) {
+      const got = await get(resultsPath(slug), {}, { wait });
       // 다음 주가 되면 이 답이 '지난주 답'이 되므로 그 주소로도 기억해 둔다
       const url = urlOf(resultsPath(slug), { week: got.data.week_start });
       if (!memory.has(url)) keep(url, { at: got.savedAt, etag: null, body: got.data });

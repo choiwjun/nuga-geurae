@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { setTimeout as wait } from 'node:timers/promises';
 import { createClient } from './genrank.js';
 import { brandOf, readAnswer, recalledAcross, saidBrand } from './answer.js';
 import { checkItem, todayKst } from './check.js';
@@ -11,13 +12,13 @@ import { answersAfterNotice, compareWeeks, countAnswers, weeksAfterNotice, weeks
 import { halfPicture } from './preview.js';
 import { makeTag, readTag } from './tag.js';
 import * as tagView from './views-tag.js';
-import { SAMPLE_PAIR } from './parts.js';
+import { SAMPLE_PAIR, heard } from './parts.js';
 import * as view from './views.js';
 
 const questions = JSON.parse(await readFile(new URL('../data/questions.json', import.meta.url), 'utf8'));
 const SLUG = /^[a-z0-9-]{1,120}$/;
 const FILES = { '/style.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/mine.js': 'text/javascript; charset=utf-8', '/icon.svg': 'image/svg+xml' };
-for (const name of ['home', 'question', ...pairs.map((p) => p.id), ...kinds.map((k) => k.slug), 'label', 'ask', 'tag']) FILES[`/og/${name}.png`] = 'image/png';
+for (const name of ['home', 'question', ...pairs.map((p) => p.id), ...kinds.map((k) => k.slug), 'label', 'ask', 'tag', 'read', 'about']) FILES[`/og/${name}.png`] = 'image/png';
 for (const name of ['nuga-sans-bold', 'nuga-mono-bold']) FILES[`/fonts/${name}.woff2`] = 'font/woff2';
 FILES['/fonts/OFL.txt'] = 'text/plain; charset=utf-8';
 /** 확인표 링크마다 다른 미리보기 그림. 주소에는 결과와 끝자리만 있다. */
@@ -47,6 +48,8 @@ const LABEL_FILES = {
 };
 
 const PAST_WAIT_MS = 3e3; // 지난 주 답은 덤이라 이만큼만 기다린다. 늦게 온 답은 다음 화면에 쓴다
+// 부탁받고 온 파는 사람은 라벨만 읽으면 된다. 저장해 둔 답이 있으면 새 답을 0.4초만 기다리고, 그것도 없으면 1.5초 뒤에 AI 줄만 비운다
+const SELLER_WAIT_MS = 400, SELLER_LIMIT_MS = 1500;
 
 /** 보낸 칸 하나의 글. 한글 한 글자는 주소 방식으로 9바이트라 그만큼 받고, 넘으면 null이다. */
 async function sent(req, name, chars) {
@@ -73,8 +76,8 @@ function baseUrl(req) {
 
 export function createApp(api = createClient()) {
   /** 첫 화면과 모델 화면이 함께 보는 질문들. 안 되는 질문은 빼고 센다. */
-  async function watched() {
-    const got = await Promise.allSettled(questions.watch.map((slug) => api.results(slug)));
+  async function watched(patience) {
+    const got = await Promise.allSettled(questions.watch.map((slug) => api.results(slug, patience)));
     const ok = got.filter((g) => g.status === 'fulfilled').map((g) => g.value);
     const loaded = ok.map((g) => g.data);
     const week = loaded.map((d) => d.week_start).sort().at(-1) ?? null;
@@ -96,8 +99,8 @@ export function createApp(api = createClient()) {
   }
 
   /** 이번 주 답에 공지 뒤 몇 주나 나왔는지를 더한 것. 첫 화면과 모델·브랜드·종류 화면이 같은 값을 쓴다. */
-  async function board() {
-    const now = await watched();
+  async function board(patience) {
+    const now = await watched(patience);
     const past = await Promise.all(now.results.map(compared));
     const trends = past.map((p) => p.trend), rounds = past.flatMap((p) => p.rounds);
     const rows = pairs.map((pair) => {
@@ -128,7 +131,7 @@ export function createApp(api = createClient()) {
         wide: true,
         partial: late || savedAt !== null,
         body: view.home({
-          now, before: rows.filter((r) => !now.includes(r) && r.answers.length > 0).sort((a, b) => b.answers.length - a.answers.length),
+          rows, now, before: rows.filter((r) => !now.includes(r) && r.answers.length > 0).sort((a, b) => b.answers.length - a.answers.length),
           said: countAnswers(rows.map((r) => r.answers)),
           cited: countSources(recalled.flatMap((r) => r.sources)),
           week, asked, byKind: byKind(asked, rows, now), missing, late, savedAt, receivedAt, examples: questions.examples, today: todayKst(),
@@ -218,6 +221,7 @@ export function createApp(api = createClient()) {
         title: 'AI 답 붙여 넣고 리콜 공지 찾기 | 누가 그래',
         description: 'ChatGPT, Gemini, 클로드에게 받은 추천 답을 붙여 넣으면 그 모델에 정부 리콜 공지가 있는지 찾아 드려요.',
         path: '/read',
+        image: 'read',
         body: view.pastePage({ text, sample, result: read && { read, next, ...(read.recalled.length ? await watched() : { recalled: [], week: null }) } }),
       };
     },
@@ -235,8 +239,8 @@ export function createApp(api = createClient()) {
         body: view.labelPage({ pair, value, found: value && noticesWithCode(value) }),
       };
     },
-    /** 파는 사람 화면. 라벨을 볼 사람을 기다리게 하지 않게 AI 답은 부르지 않는다. */
-    ask(id, url, base, typed) {
+    /** 파는 사람 화면. 부탁받고 온 사람을 기다리게 하지 않게, 새 AI 답이 늦으면 저장해 둔 답을 쓴다. */
+    async ask(id, url, base, typed) {
       if (!id) {
         const pair = pairs.find((p) => p.id === url.searchParams.get('m'));
         return pair ? { redirect: `/m/${pair.id}#ask` } : {
@@ -252,6 +256,8 @@ export function createApp(api = createClient()) {
       if (!pair.check) return { redirect: `/m/${pair.id}#ask` };
       const token = url.searchParams.get('r'), tag = readTag(pair.check, token);
       if (token && !tag) return { redirect: `/ask/${pair.id}` };
+      const known = await Promise.race([board(SELLER_WAIT_MS), wait(SELLER_LIMIT_MS)]);
+      const ai = known && heard(known.row(pair), known.week);
       return {
         title: tag ? `${pair.name}, ${tag.result === 'outside' ? '대상 범위 밖' : '리콜 대상 번호'} | 누가 그래` : `${pair.name} ${view.onLabel(pair) ? '라벨 번호를' : '산 날짜를'} 봐 주세요 | 누가 그래`,
         description: `${view.onLabel(pair) ? '라벨을 비추면' : '산 날짜를 적으면'} 리콜 대상인지 바로 나와요. 번호와 사진은 저장하지 않아요.`,
@@ -259,7 +265,8 @@ export function createApp(api = createClient()) {
         image: 'ask',
         label: view.onLabel(pair) && !tag,
         noindex: true,
-        body: tag ? tagView.askedPage({ pair, tag, token, base }) : tagView.askPage({ pair, typed }),
+        partial: !known || known.late || known.savedAt !== null,
+        body: tag ? tagView.askedPage({ pair, tag, token, base, ai }) : tagView.askPage({ pair, typed, ai }),
       };
     },
     /** 사는 사람 화면. 주소의 r은 파는 사람 반쪽, b는 내가 읽은 반쪽이다. */
@@ -283,7 +290,7 @@ export function createApp(api = createClient()) {
       };
     },
     async about() {
-      return { title: '방법과 자료 | 누가 그래', description: 'AI 답과 리콜 공지를 어떻게 맞춰 보는지, 자료를 어디서 언제 가져왔는지 적었어요.', body: view.about() };
+      return { title: '방법과 자료 | 누가 그래', description: 'AI 답과 리콜 공지를 어떻게 맞춰 보는지, 자료를 어디서 언제 가져왔는지 적었어요.', image: 'about', body: view.about() };
     },
   };
 

@@ -65,16 +65,25 @@ export function findPair(text, pair) {
   return { said, similar: [...similar] };
 }
 
+const found = new WeakMap();
+/** 답 하나에서 짝마다 찾은 것. 여러 화면이 같은 답을 되풀이해 보므로 답마다 한 번만 찾고 기억한다. */
+function foundIn(answer) {
+  if (!found.has(answer)) {
+    const text = plainText(answer.response_text);
+    found.set(answer, pairs.map((pair) => findPair(text, pair)));
+  }
+  return found.get(answer);
+}
+
 /** AI별 답 → 짝마다 { pair, saidBy, similarBy } */
 export function matchAnswers(answers) {
-  const texts = answers.map((a) => ({ model_id: a.model_id, text: plainText(a.response_text) }));
   return pairs
-    .map((pair) => {
+    .map((pair, i) => {
       const saidBy = [], similarBy = [];
-      for (const { model_id, text } of texts) {
-        const hit = findPair(text, pair);
-        if (hit.said) saidBy.push(model_id);
-        for (const name of hit.similar) similarBy.push({ model_id, name });
+      for (const answer of answers) {
+        const hit = foundIn(answer)[i];
+        if (hit.said) saidBy.push(answer.model_id);
+        for (const name of hit.similar) similarBy.push({ model_id: answer.model_id, name });
       }
       return { pair, saidBy, similarBy };
     })
