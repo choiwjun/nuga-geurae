@@ -311,8 +311,8 @@ export function numbersIn(lines, fits = () => false) {
   const found = [];
   lines.forEach(({ text }, line) => {
     const parts = text.toUpperCase().replace(/[‐-―]/g, '-').match(/[0-9A-Z]+(?:-[0-9A-Z]+)*/g) ?? [];
-    // 번호 가운데가 떨어져 읽히면 붙인 것도 봅니다. 모양이 맞을 때만 씁니다.
-    const joined = parts.slice(1).map((part, i) => parts[i] + part).filter(fits);
+    // 번호 가운데가 떨어져 읽히면 붙인 것도 봅니다. 하나씩은 모양이 안 맞고 붙이면 맞을 때만 씁니다.
+    const joined = parts.slice(1).flatMap((part, i) => (fits(parts[i]) || fits(part) ? [] : [parts[i] + part])).filter(fits);
     for (const value of [...joined, ...parts]) {
       if (!/\d/.test(value) || value.replace(/-/g, '').length < 4) continue;
       if (found.some((f) => f.line === line && f.fits && f.value.includes(value))) continue;

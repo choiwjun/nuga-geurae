@@ -1,6 +1,6 @@
 // 라벨 사진에서 번호를 읽어 아래 칸에 대신 적습니다. 이 파일이 없어도 손으로 적으면 똑같이 됩니다.
 // 사진은 이 브라우저 안에서만 다룹니다. 판정은 하지 않고, 사람이 견줘 본 뒤 단추를 눌러야 확인합니다.
-import { checkItem, looksLike } from '/check.js';
+import { checkItem, isCert, looksLike } from '/check.js';
 import { numbersIn } from '/label-reader.js';
 
 const LONGEST = 2000;
@@ -16,19 +16,22 @@ const sample = document.getElementById('sample');
 const total = Number(box.dataset.bytes);
 box.hidden = false;
 
-const ruleOf = (option) => JSON.parse(option?.dataset.rule || 'null');
-const rule = () => ruleOf(pick.selectedOptions[0]);
+// 물건을 고르는 칸이 없는 화면(파는 사람, 받는 날)에서는 숨은 칸 하나에 그 물건의 이름표가 들어 있습니다.
+const options = pick.options ? [...pick.options] : [pick];
+const rules = JSON.parse(document.getElementById('rules').dataset.rules);
+const ruleOf = (option) => rules[option?.value] ?? null;
+const rule = () => ruleOf(pick.options ? pick.selectedOptions[0] : pick);
 // 물건을 고르지 않았으면 번호 모양으로 짐작합니다. 짐작은 고르는 칸에만 쓰고 판정에는 쓰지 않습니다.
-const guess = (value) => { const like = [...pick.options].filter((o) => looksLike(ruleOf(o), value)); return like.length === 1 ? like[0] : null; };
-// 앞자리만 적힌 공지는 어떤 글이든 '범위 밖'이 되므로, 앞자리까지 맞을 때만 모양이 맞다고 봅니다.
-const fits = (value) => { const r = rule(); if (!r) return Boolean(guess(value)); const result = checkItem(r, value); return result === 'target' || result === 'maybe' || (result === 'outside' && r.type !== 'prefix'); };
+const guess = (value) => { const like = options.filter((o) => looksLike(ruleOf(o), value)); return like.length === 1 ? like[0] : null; };
+// 번호 모양이 맞는 것을 앞에 보여 줍니다. 물건을 고르지 않았으면 KC 인증번호 모양도 앞에 둡니다.
+const fits = (value) => { const r = rule(); return r ? checkItem(r, value) !== 'unreadable' : Boolean(guess(value)) || isCert(value); };
 const make = (tag, props = {}, ...inside) => { const el = Object.assign(document.createElement(tag), props); el.append(...inside); return el; };
 
 let worker = null, canvas = null, lines = [], slow, threads = '';
 // 자주 바뀌는 진행 글은 화면 낭독기가 하나하나 읽지 않게 따로 둡니다.
 const say = (text) => { state.textContent = text; step.textContent = ''; };
 const tick = (text) => { step.textContent = text; };
-const busy = (on) => { file.disabled = on; sample.disabled = on; box.setAttribute('aria-busy', on); clearTimeout(slow); };
+const busy = (on) => { file.disabled = on; if (sample) sample.disabled = on; box.setAttribute('aria-busy', on); clearTimeout(slow); };
 
 function drop(why) {
   worker?.terminate();
@@ -46,6 +49,7 @@ function picture(piece) {
 
 function use(value) {
   field.value = value;
+  field.dispatchEvent(new Event('input'));
   const like = pick.value ? null : guess(value);
   if (like) pick.value = like.value;
   for (const b of found.querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === value);
@@ -54,7 +58,7 @@ function use(value) {
 }
 
 const choice = ({ value, line }) => {
-  const button = make('button', { type: 'button', className: 'copy', value, textContent: value });
+  const button = make('button', { type: 'button', className: 'second', value, textContent: value });
   button.setAttribute('aria-pressed', field.value === value);
   button.addEventListener('click', () => use(value));
   return make('li', {}, picture(lines[line].piece), button);
@@ -122,9 +126,11 @@ async function read(blob) {
 }
 
 file.addEventListener('change', () => { if (file.files[0]) read(file.files[0]); file.value = ''; });
-sample.addEventListener('click', async () => {
-  pick.value = sample.dataset.model;
+if (sample) sample.hidden = false;
+sample?.addEventListener('click', async () => {
+  if (pick.options) pick.value = sample.dataset.model;
   document.getElementById('sample-label').hidden = false;
+  box.scrollIntoView({ block: 'center' });
   try { read(await (await fetch(sample.dataset.src)).blob()); } catch { drop('견본을 받지 못했어요.'); }
 });
-pick.addEventListener('change', () => { field.placeholder = `예: ${rule()?.example ?? 'A1642'}`; show(); });
+if (pick.options) pick.addEventListener('change', () => { field.placeholder = `예: ${rule()?.example ?? 'A1642'}`; show(); });

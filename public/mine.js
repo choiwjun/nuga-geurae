@@ -4,7 +4,7 @@
 /** 낱말이 모두 든 공지인가. 찾기 화면(서버)과 같은 규칙을 쓴다. */
 export function hasWords(q, notice) {
   const words = q.trim().toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
-  const hay = `${notice.item} ${notice.model} ${notice.brand}`.toLowerCase();
+  const hay = `${notice.item} ${notice.model} ${notice.cert ?? ''} ${notice.brand}`.toLowerCase();
   return words.length > 0 && words.every((w) => hay.includes(w));
 }
 
