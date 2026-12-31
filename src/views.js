@@ -5,7 +5,7 @@ import { GROUP_LABEL } from './sources.js';
 import { KINDS_BY_CATEGORY, NOTICES_CHECKED_ON, OFFICIAL_SEARCH, notices, pairs, partlyRecalled, unitRules } from './recalls.js';
 import { countAnswers } from './weeks.js';
 import { decided, isoDate, todayKst } from './check.js';
-import { GENRANK, RELATION, aiSays, contactLine, day, fallbackNote, genrankKind, genrankName, genrankQuestion, heard, heardData, kindLink, kindName, list, lookAgain, message, noticeName, onLabel, out, receivedNote, sampleLabel, saveButton, scan, scanNote, shortDay, twins } from './parts.js';
+import { GENRANK, RELATION, aiSays, contactLine, day, fallbackNote, flightLine, flightLinks, flightNote, genrankKind, genrankName, genrankQuestion, heard, heardData, kindLink, kindName, list, lookAgain, message, noticeName, onLabel, out, receivedNote, sampleLabel, saveButton, scan, scanNote, shortDay, twins } from './parts.js';
 import { askMessage, lastWord, sampleTag, stamp, ticket } from './views-tag.js';
 
 export { layout, onLabel } from './parts.js';
@@ -83,7 +83,8 @@ function partly() {
 <p>가르는 기준은 라벨에 적힌 번호가 ${by(seats.some, '번호')}건, 날짜가 ${by(seats.some, '날짜')}건이에요. 모델 이름만 보고는 알 수 없어요.</p>
 <p class="fine">출처: ${out(OFFICIAL_SEARCH, '국가기술표준원 리콜 공지')}. 모아 둔 ${every.all}건의 글을 하나씩 읽고 ${day(NOTICES_CHECKED_ON)}에 셌어요. 전체로는 ${every.all}건 중 ${every.some.length}건, 회사가 스스로 낸 공지로는 ${volunteered.all}건 중 ${volunteered.some.length}건이에요. 공지에 붙은 그림 속 글자는 읽지 않았어요.</p>
 <p><a href="/about#partly">일부만 대상인 공지 ${every.some.length}건과 그 문장</a></p>
-<ul class="counted">${pairs.filter((p) => p.twoSpellings).map((p) => html`<li><b>공지끼리 번호가 다르기도 해요.</b> <a href="/m/${p.id}">${p.name}</a>의 ${p.twoSpellings.text}<br><span class="fine">${[{ name: '한국 공지', url: p.notice.url }, ...p.twoSpellings.links].map((l, i) => html`${i > 0 && ', '}${out(l.url, l.name)}`)}</span></li>`)}</ul>`;
+<ul class="counted">${pairs.filter((p) => p.twoSpellings).map((p) => html`<li><b>공지끼리 번호가 다르기도 해요.</b> <a href="/m/${p.id}">${p.name}</a>의 ${p.twoSpellings.text}<br><span class="fine">${[{ name: '한국 공지', url: p.notice.url }, ...p.twoSpellings.links].map((l, i) => html`${i > 0 && ', '}${out(l.url, l.name)}`)}</span></li>`)}
+<li><b>비행기에 못 싣기도 해요.</b> 제주항공과 에어서울은 리콜 대상 보조배터리를 싣지 못하게 해요. 타기 전에 내 것이 대상인지 확인하세요. <a href="/k/power-banks">보조배터리 공지 보기</a><br>${flightLinks()}</li></ul>`;
 }
 
 /** 첫 화면의 한 목소리. 이름은 왼쪽에, 센 값과 근거는 오른쪽에 둔다. */
@@ -177,21 +178,33 @@ ${searchForm()}
 /** 공지 목록의 한 줄. 일부만 대상인 공지면 그렇게 적힌 문장도 옮긴다. */
 const noticeItem = (n) => html`<li>${out(n.url, noticeName(n))}<br><span class="fine">${n.model && `모델 ${n.model.slice(0, 80)}, `}${n.cert && html`인증번호 <span class="nowrap">${n.cert.split(' ').join(', ')}</span>, `}${day(n.announced)} 공지${unitRules.filter((r) => r.notice === n).map((r) => html`<br>일부만 대상이에요: “${r.quote}”`)}</span></li>`;
 
+const NOTICES_SHOWN = 10;
+/** 공지 목록. 열 건이 넘으면 나머지는 접어 둔다. */
+const noticeList = (all) => html`<ul class="notices">${all.slice(0, NOTICES_SHOWN).map(noticeItem)}</ul>
+${all.length > NOTICES_SHOWN && html`<details><summary>나머지 ${all.length - NOTICES_SHOWN}건</summary><ul class="notices">${all.slice(NOTICES_SHOWN).map(noticeItem)}</ul></details>`}`;
+
+/** 이름만 비슷한 모델. 공지에 그 이름이 없다고만 하고, 안전하다고 하지 않는다. */
+const similarList = (similar) => html`<ul class="plain">${similar.map((s) => html`<li><b>${s.name}</b>${s.ais && ` (${list(s.ais)})`}. 리콜 공지는 <a href="/m/${s.pair.id}">${s.pair.name}</a>에 대한 것이고, 공지에 이 이름은 없어요.</li>`)}</ul>`;
+
 export function findPage({ q, found }) {
-  const { models, notices: hits, questions, categories, failed } = found;
-  const nothing = !models.length && !hits.length && !questions.length;
+  const { models, similar, thing, instead, notices: hits, known, questions, categories, near, failed } = found;
+  const nothing = !models.length && !similar.length && !hits.length && !questions.length;
   return html`
 <h1>'${q}' 찾은 결과</h1>
 ${searchForm(q)}
+${failed && html`<p class="note">지금 GenRank에 연결이 안 돼 AI 질문은 찾지 못했어요. 잠시 뒤 다시 해 보세요.</p>`}
+${nothing && html`<div class="empty"><p>${failed ? '모아 둔 공지에서는 이 이름을' : '맞는 질문도, 모아 둔 공지도'} 찾지 못했어요. 공지가 없다는 뜻은 아니에요.</p><p>'유모차'처럼 물건 종류만 적어 보거나 ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 모델 이름으로 찾아보세요.</p></div>`}
+${instead && html`<p class="note">이 이름이 적힌 공지는 찾지 못했어요. 대신 '${thing.name}' 공지를 모두 보여 줘요.</p>`}
+${known.length > 0 && thing?.count > known.length && html`<p class="note">이 이름이 적힌 공지만 보여 줘요. <a href="/find?q=${encodeURIComponent(thing.name)}">${thing.name} 공지 ${thing.count}건 모두 보기</a></p>`}
 ${models.length > 0 && html`<section><h2>리콜 공지가 있는 모델</h2><ul class="models">${models.map((p) => html`
 <li class="model"><a class="name" href="/m/${p.id}">${p.name}</a>${RELATION[p.relation] && html`<span class="tag">${RELATION[p.relation]}</span>`}
 <p class="fine">${day(p.notice.announced)} 리콜 공지. ${p.problem}</p><p><a href="/m/${p.id}">내 물건이 대상인지 확인</a></p></li>`)}</ul></section>`}
-${questions.length > 0 && html`<section><h2>AI에게 물어본 질문</h2><p class="fine">고르면 AI가 답에서 말한 모델과 리콜 공지를 맞춰 보여 줘요.</p><ul class="links">${questions.map((x) => html`<li><a href="/q/${x.slug}">${x.text}</a></li>`)}</ul><p class="fine">${categories.map((c, i) => html`${i > 0 && ', '}${out(genrankKind(c.key), `GenRank.com에서 ${c.name_ko} 보기`)}`)}</p></section>`}
-${hits.length > 0 && html`<section><h2>이 말이 든 리콜 공지 ${hits.length}건</h2><ul class="notices">${hits.slice(0, 10).map(noticeItem)}</ul>${hits.length > 10 && html`<p class="fine">10건만 보여 줘요. 전체는 ${out(OFFICIAL_SEARCH, '공식 검색')}에서 볼 수 있어요.</p>`}</section>`}
-<p class="fine">저장해 두면 이 이름이 든 새 리콜 공지가 나올 때 첫 화면 맨 위에 표시해요.</p>
-${saveButton({ name: q, known: hits.map((n) => n.no) })}
-${failed && html`<p class="note">지금 GenRank에 연결이 안 돼 AI 질문은 찾지 못했어요. 잠시 뒤 다시 해 보세요.</p>`}
-${nothing && !failed && html`<div class="empty"><p>맞는 질문도, 모아 둔 공지도 찾지 못했어요. 공지가 없다는 뜻은 아니에요.</p><p>'유모차'처럼 물건 종류만 적어 보거나 ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 모델 이름으로 찾아보세요.</p></div>`}`;
+${similar.length > 0 && html`<section><h2>이름이 비슷하지만 공지에 없는 모델</h2>${similarList(similar)}</section>`}
+${questions.length > 0 && html`<section><h2>AI에게 물어본 질문</h2><p class="fine">${near && html`이 이름이 적힌 질문은 찾지 못해 '${categories.map((c) => c.name_ko).join("', '")}' 종류의 질문을 보여 줘요. `}고르면 AI가 답에서 말한 모델과 리콜 공지를 맞춰 보여 줘요.</p><ul class="links">${questions.map((x) => html`<li><a href="/q/${x.slug}">${x.text}</a></li>`)}</ul><p class="fine">${categories.map((c, i) => html`${i > 0 && ', '}${out(genrankKind(c.key), `GenRank.com에서 ${c.name_ko} 보기`)}`)}</p></section>`}
+${hits.length > 0 && html`<section><h2>${models.length > 0 && '다른 '}리콜 공지 ${hits.length}건</h2>${noticeList(hits)}<p class="fine">${day(NOTICES_CHECKED_ON)}까지 모은 국내 공지 ${notices.length}건에서 찾았어요. 다른 물건은 ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 찾아보세요.</p></section>`}
+${questions.length > 0 && !known.length && !similar.length && html`<p>모아 둔 공지에서는 이 이름을 찾지 못했어요. 공지가 없다는 뜻은 아니에요. ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 모델 이름으로 찾아보세요.</p>`}
+<p class="fine">저장해 두면 ${instead ? html`새 ${thing.name} 리콜 공지` : '이 이름의 새 리콜 공지'}가 나올 때 첫 화면 맨 위에 표시해요.</p>
+${saveButton({ name: q, thing: instead && thing.name, known })}`;
 }
 
 const STATUS = {
@@ -250,7 +263,7 @@ ${ai && aiSays(ai)}
 <div class="got"><h2>${lastWord(pair)}</h2>${stamp({ result })}</div>
 <p class="fine">${written(pair)}</p>
 <p class="num">${value}</p>
-<p class="head">${head}</p><p>${more}</p>${contact(pair)}${tone === 'bad' && html`<p class="fine">${out(pair.notice.url, '리콜 공지 원문')}</p>`}
+<p class="head">${head}</p><p>${more}</p>${contact(pair)}${tone === 'bad' && flightLine(pair.kind)}${tone === 'bad' && html`<p class="fine">${out(pair.notice.url, '리콜 공지 원문')}</p>`}
 </div>`;
 }
 
@@ -262,6 +275,11 @@ const field = ({ check }, value) => (check.type === 'bought-by'
   ? html`type="date" min="2010-01-01" max="${todayKst()}" value="${isoDate(value ?? '')}"`
   : html`value="${value}" maxlength="60" placeholder="예: ${check.example}" autocapitalize="characters" spellcheck="false"`);
 
+/** 번호로 가리지 않는 공지. 모델 전체가 대상이면 할 일까지 적고, 공지에 번호 범위가 없으면 물어볼 곳을 적는다. */
+const noNumber = (pair) => (pair.whole
+  ? html`<p>${pair.whole} ${pair.todo.replace(/^대상이면 /, '')}</p>${contact(pair)}`
+  : html`<p>공지에 번호 범위가 적혀 있지 않아 여기서는 가릴 수 없어요. 판매처나 수입사에 물어보세요.</p>`);
+
 /** 라벨 번호를 적는 칸과 결과. 질문 화면에서는 action이 그 질문으로 돌아온다. */
 const checkBox = (pair, { action, hidden, value, result, ai }) => (pair.check
   ? html`<form class="check" action="${action}#result-${pair.id}" method="get">
@@ -270,7 +288,7 @@ ${hidden && html`<input type="hidden" name="m" value="${pair.id}">`}
 <div class="row"><input id="v-${pair.id}" name="v" required autocomplete="off" ${field(pair, value)}><button>대상인지 보기</button></div>
 </form>
 ${onLabel(pair) && html`<p class="or"><a href="/label?m=${pair.id}">라벨 사진에서 번호 읽기</a></p>`}${verdict(pair, result, value, ai)}${!hidden && sellBox(pair, value, result)}`
-  : html`<p>공지에 번호 범위가 적혀 있지 않아 여기서는 가릴 수 없어요. 판매처나 수입사에 물어보세요.</p>`);
+  : noNumber(pair));
 
 const askBox = (pair) => html`<p class="message" id="ask-${pair.id}">${pair.ask}</p>
 <button class="second" type="button" data-copy="ask-${pair.id}" hidden>문장 복사</button>`;
@@ -350,7 +368,8 @@ ${!a.active && html`<p class="note">GenRank가 더는 묻지 않는 질문이라
 ${a.recalled.length ? html`<ul class="models">${a.recalled.map((r, i) => recalledItem(r, a.slug, checked, i === 0 && !checked, past.trend))}</ul>`
     : a.kinds.length ? html`<p class="empty">답에 나온 모델과 짝이 맞는 공지를 찾지 못했어요. ${a.kinds.join(', ')} 공지만 견줬고, 못 찾았다고 안전하다는 뜻은 아니에요.</p>`
       : html`<p class="empty">이 물건 종류는 아직 공지를 모으지 않았어요. 살 모델을 정했다면 ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 이름으로 찾아보세요.</p>`}
-${a.similar.length > 0 && html`<h3>이름이 비슷하지만 공지에 없는 모델</h3><ul class="plain">${a.similar.map((s) => html`<li><b>${s.name}</b> (${list(s.ais)}). 리콜 공지는 <a href="/m/${s.pair.id}">${s.pair.name}</a>에 대한 것이고, 공지에 이 이름은 없어요.</li>`)}</ul>`}
+${a.similar.length > 0 && html`<h3>이름이 비슷하지만 공지에 없는 모델</h3>${similarList(a.similar)}`}
+${a.kinds.includes('보조배터리') && html`<p>${flightNote('보조배터리')}</p>`}
 ${a.otherNotices.length > 0 && html`<details><summary>답에 나온 브랜드의 다른 모델 공지</summary><p class="fine">AI 답에 나온 모델은 아니에요. 중고로 살 때 모델 이름을 견줘 보세요.</p>${a.otherNotices.map((o) => html`<h3>${o.brand}</h3><ul class="notices">${o.list.map(noticeItem)}</ul>`)}</details>`}
 ${rest.length > 0 && html`<details><summary>${a.recalled.length ? `리콜 공지가 있는 모델을 말하지 않은 AI ${rest.length}곳의 답` : `AI ${rest.length}곳의 답`}</summary><ul class="ais">${rest.map(aiBlock)}</ul></details>`}
 </section>
@@ -377,7 +396,7 @@ function pastedResult({ read, recalled, week, next }) {
 ${found > 0 ? html`<ul class="models">${read.recalled.map((p) => pastedItem(p, recalled.find((r) => r.pair.id === p.id), week))}</ul>`
     : html`<p class="empty">${kinds.length ? `${kinds.join(', ')} 공지와 견줬어요. ` : '모아 둔 공지의 물건 종류가 이 답에는 없어요. '}못 찾았다고 안전하다는 뜻은 아니에요. 살 모델을 정했다면 ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 이름으로 한 번 더 찾아보세요.</p>`}
 ${coded.length > 0 && html`<h3>같은 번호가 적힌 공지</h3><p class="fine">번호 글자만 같은지 봤어요. 같은 제품인지는 공지에서 확인하세요.</p><ul class="notices">${coded.map(noticeItem)}</ul>`}
-${similar.length > 0 && html`<h3>이름이 비슷하지만 공지에 없는 모델</h3><ul class="plain">${similar.map((s) => html`<li><b>${s.name}</b>. 리콜 공지는 <a href="/m/${s.pair.id}">${s.pair.name}</a>에 대한 것이고, 공지에 이 이름은 없어요.</li>`)}</ul>`}
+${similar.length > 0 && html`<h3>이름이 비슷하지만 공지에 없는 모델</h3>${similarList(similar)}`}
 ${others.length > 0 && html`<details><summary>답에 나온 브랜드의 다른 모델 공지</summary><p class="fine">이 답에 나온 모델은 아니에요. 중고로 살 때 모델 이름을 견줘 보세요.</p>${others.map((o) => html`<h3>${o.brand}</h3><ul class="notices">${o.list.map(noticeItem)}</ul>`)}</details>`}
 ${links.total > 0 && html`<h3>답에 붙은 글 ${links.total}개</h3>${links.known.length > 0 && html`<ul class="sources">${links.known.map(sourceItem)}</ul>`}${links.total > links.known.length && html`<p class="fine">${links.total - links.known.length}개는 아직 확인하지 않은 글이에요.</p>`}`}
 ${next.length > 0 && html`<h3>다른 AI는 뭐라고 했나</h3><ul class="links">${next.map((q) => html`<li><a href="/q/${q.slug}">${q.kind}, AI에게 물은 답 보기</a></li>`)}</ul>`}
@@ -478,7 +497,6 @@ ${genrank && html`<p class="fine">${out(genrankName(genrank.slug), `GenRank.com�
 </section>`;
 }
 
-const NOTICES_SHOWN = 10;
 export function kindPage({ kind, rows, questions, category, brands: own, week, ...state }) {
   return html`
 <p class="crumb"><a href="/">처음</a></p>
@@ -497,8 +515,8 @@ ${category && html`<p class="fine">${out(genrankKind(category), 'GenRank.com에�
 <section>
 <h2>${kind.name} 리콜 공지 ${kind.notices.length}건</h2>
 <p class="fine">${day(NOTICES_CHECKED_ON)}까지 모은 국내 공지예요.${kind.notices.length > NOTICES_SHOWN && ` 새 공지부터 ${NOTICES_SHOWN}건을 먼저 보여 줘요.`} AI 답에 나오지 않은 모델도 있어요.</p>
-<ul class="notices">${kind.notices.slice(0, NOTICES_SHOWN).map(noticeItem)}</ul>
-${kind.notices.length > NOTICES_SHOWN && html`<details><summary>나머지 ${kind.notices.length - NOTICES_SHOWN}건</summary><ul class="notices">${kind.notices.slice(NOTICES_SHOWN).map(noticeItem)}</ul></details>`}
+${flightNote(kind.name) && html`<p>${flightNote(kind.name)}</p>`}
+${noticeList(kind.notices)}
 </section>`;
 }
 
@@ -530,6 +548,7 @@ ${message(`ask-${pair.id}`, askMessage(pair, base), { send: '부탁 보내기', 
 <div><dt>공지한 날</dt><dd>${day(notice.announced)}</dd></div>
 <div><dt>할 일</dt><dd>${pair.todo}</dd></div>
 ${pair.contact && html`<div><dt>문의처</dt><dd>${contactLine(pair.contact)}</dd></div>`}
+${flightNote(pair.kind) && html`<div><dt>비행기</dt><dd>${flightNote(pair.kind)}</dd></div>`}
 <div><dt>공지 원문</dt><dd>${out(notice.url, noticeName(notice))}</dd></div>
 ${pair.twoSpellings && html`<div><dt>번호가 두 가지예요</dt><dd>${pair.twoSpellings.text} <span class="fine">${pair.twoSpellings.links.map((l, i) => html`${i > 0 && ', '}${out(l.url, l.name)}`)}</span></dd></div>`}
 ${pair.earlier && html`<div><dt>앞선 공지</dt><dd>${out(pair.earlier.notice.url, day(pair.earlier.notice.announced))}<br>${pair.earlier.problem}</dd></div>`}
@@ -552,7 +571,7 @@ ${pair.lookalikes.length > 0 && html`<p class="fine">이름이 비슷하지만 �
 }
 
 export function about() {
-  const kinds = [...new Set(notices.map((n) => n.kind))];
+  const kinds = Object.entries(Object.groupBy(notices, (n) => n.kind)).map(([name, l]) => [name, l.length]).sort((a, b) => b[1] - a[1]);
   const { some } = partlyRecalled();
   return html`
 <h1>방법과 자료</h1>
@@ -577,7 +596,7 @@ export function about() {
 <li>화면을 만들 때 AI에게 묻지 않아요. 맞춰 보기와 판정은 정해 둔 규칙으로만 계산해요.</li>
 </ul>
 <h2>리콜 공지</h2>
-<p>${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}의 국내 리콜 공지 중 ${kinds.join(', ')} ${notices.length}건이에요. 공개된 공지 목록과 상세 화면에서 옮겼고, ${day(NOTICES_CHECKED_ON)}에 원문과 다시 견줬어요. 견주는 검사 프로그램도 저장소에 함께 두었어요. 다른 물건은 공식 검색에서 찾아보세요.</p>
+<p>${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}의 국내 리콜 공지 ${notices.length}건이에요. ${kinds.map(([name, n]) => `${name} ${n}건`).join(', ')}이에요. 공개된 공지 목록과 상세 화면에서 옮겼고, ${day(NOTICES_CHECKED_ON)}에 원문과 다시 견줬어요. 견주는 검사 프로그램도 저장소에 함께 두었어요. 다른 물건은 공식 검색에서 찾아보세요.</p>
 <h2 id="partly">일부만 대상인 공지 ${some.length}건</h2>
 <p>같은 모델 안에서도 일련번호나 만든 날, 산 날로 대상을 가른다고 공지 글에 적힌 것만 셌어요. ${notices.length}건을 하나씩 읽었고, 공지에 붙은 그림 속 글자는 읽지 않았어요.</p>
 <ul class="notices">${some.map((r) => html`<li>${out(r.url, noticeName(r.notice))}<br><span class="fine">${day(r.notice.announced)} 공지, 가르는 기준: ${r.by}. “${r.quote}”</span></li>`)}</ul>

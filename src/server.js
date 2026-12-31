@@ -260,7 +260,7 @@ export function createApp(api = createClient()) {
       const ai = known && heard(known.row(pair), known.week);
       return {
         title: tag ? `${pair.name}, ${tag.result === 'outside' ? '대상 범위 밖' : '리콜 대상 번호'} | 누가 그래` : `${pair.name} ${view.onLabel(pair) ? '라벨 번호를' : '산 날짜를'} 봐 주세요 | 누가 그래`,
-        description: `${view.onLabel(pair) ? '라벨을 비추면' : '산 날짜를 적으면'} 리콜 대상인지 바로 나와요. 번호와 사진은 저장하지 않아요.`,
+        description: `${view.onLabel(pair) ? '라벨을 비추면' : '산 날짜를 적으면'} 리콜 대상인지 나와요. 번호와 사진은 저장하지 않아요.`,
         path: `/ask/${pair.id}${tag ? `?r=${token}` : ''}`,
         image: 'ask',
         label: view.onLabel(pair) && !tag,
@@ -318,7 +318,7 @@ export function createApp(api = createClient()) {
       week,
       checkedOn: NOTICES_CHECKED_ON,
       models: Object.fromEntries(pairs.map((p) => [p.id, { ais: said(p)?.ais ?? [], slug: said(p)?.questions[0].slug ?? null, notices: noticesAbout(p) }])),
-      notices: notices.map(({ no, announced, item, model, cert, brand, url }) => ({ no, announced, item, model, cert, brand, url })),
+      notices: notices.map(({ no, announced, item, model, cert, brand, also, url }) => ({ no, announced, item, model, cert, brand, also, url })),
     };
   }
 

@@ -103,7 +103,18 @@ export const fallbackNote = (at) => html`<p class="note">지금 GenRank에서 �
 export const receivedNote = (at) => html`<p class="fine">${dayOf(at)}에 GenRank API에서 받은 답이에요. 새 주 답이 나오면 다시 세고, API가 멈추면 마지막으로 받은 답과 그날을 여기에 적어요.</p>`;
 
 /** 저장 단추. 저장하는 순간의 주와 공지 번호를 기준으로 적어 두고, 그 뒤에 달라진 것을 알려 준다. */
-export const saveButton = ({ pair, name, week, known, result }) => html`<button class="plain" type="button" data-save data-id="${pair?.id ?? ''}" data-name="${pair?.name ?? name}" data-week="${week ?? ''}" data-notices="${(pair ? noticesAbout(pair) : known).join(',')}" data-result="${decided(result) ? result : ''}" hidden>내 물건으로 저장</button>`;
+export const saveButton = ({ pair, name, thing, week, known, result }) => html`<button class="plain" type="button" data-save data-id="${pair?.id ?? ''}" data-name="${pair?.name ?? name}" data-thing="${thing ?? ''}" data-week="${week ?? ''}" data-checked="${NOTICES_CHECKED_ON}" data-notices="${(pair ? noticesAbout(pair) : known).join(',')}" data-result="${decided(result) ? result : ''}" hidden>내 물건으로 저장</button>`;
+
+// 항공사가 직접 낸 공지. 2026-12-31에 두 글을 열어 읽었다. 두 글 모두 2026년 10월 2일에 올라왔다.
+const NO_FLIGHT = [
+  { name: '제주항공 공지', url: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000773' },
+  { name: '에어서울 공지', url: 'https://flyairseoul.com/CW/ko/noticeContent.do?seq=11159&pageNo=1' },
+];
+export const flightLinks = () => html`<span class="fine">${NO_FLIGHT.map((n, i) => html`${i > 0 && ', '}${out(n.url, n.name)}`)} (2026년 10월 2일)</span>`;
+/** 리콜 대상 보조배터리는 비행기에 못 싣는다. 직접 읽은 두 항공사만 말하고, 다른 곳은 타기 전에 확인하라고 적는다. */
+export const flightNote = (kind) => kind === '보조배터리' && html`<span id="flight">제주항공과 에어서울은 리콜 대상 보조배터리를 비행기에 싣지 못하게 해요. 에어서울은 공항에서 나오면 거둬서 버릴 수 있다고 적었어요. 다른 항공사는 타기 전에 확인하세요.</span> ${flightLinks()}`;
+/** 결과 안의 한 줄. 자세한 말은 같은 화면의 flightNote에 있다. */
+export const flightLine = (kind) => kind === '보조배터리' && html`<p>제주항공과 에어서울 비행기에는 못 실어요. <a href="#flight">항공사 공지 보기</a></p>`;
 
 export const contactLine = ({ who, tel }) => html`${who} <a href="tel:${tel}">${tel}</a>`;
 

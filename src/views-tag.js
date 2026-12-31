@@ -63,7 +63,7 @@ const todo = (pair) => html`<p>${pair.todo.replace(/^대상이면 /, '')}</p>${p
 
 /** 사는 사람이 파는 사람에게 보낼 글. 링크를 못 여는 사람도 답할 수 있게 물어볼 것을 먼저 적는다. */
 export const askMessage = (pair, base) => (pair.check
-  ? `${pair.ask}\n${dated(pair) ? '날짜를 적으면' : '라벨을 비추면'} 대상인지 바로 나오는 화면이에요: ${base}/ask/${pair.id}\n(안 열리면 ${dated(pair) ? '날짜만' : '번호나 라벨 사진만'} 보내 주셔도 돼요.)`
+  ? `${pair.ask}\n${dated(pair) ? '날짜를 적으면' : '라벨을 비추면'} 대상인지 나오는 화면이에요: ${base}/ask/${pair.id}\n(안 열리면 ${dated(pair) ? '날짜만' : '번호나 라벨 사진만'} 보내 주셔도 돼요.)`
   : pair.ask);
 
 /** 파는 사람이 사는 사람에게 보낼 글 */
@@ -73,7 +73,7 @@ const replyMessage = (pair, tag, token, base) => `${thing(pair)} 확인표예요
 export const askList = () => html`
 <p class="crumb"><a href="/">처음</a></p>
 <h1>사기 전에, <span class="line">파는 사람에게 라벨을 부탁하세요</span></h1>
-<p class="lead">궁금한 사람은 나인데 라벨은 파는 사람 집에 있어요. 물건을 고르면 그대로 보낼 글과 링크가 나와요.</p>
+<p class="lead">궁금한 사람은 나인데 라벨은 파는 사람 집에 있어요. 물건을 고르면 그대로 보낼 글이 나와요.</p>
 <ol class="steps">
 <li><b>부탁해요.</b> 채팅에 글과 링크를 붙여 넣어요.</li>
 <li><b>파는 사람이 라벨을 비춰요.</b> 대상인지 그 자리에서 나오고, 확인표 반쪽이 링크로 돌아와요.</li>
@@ -86,7 +86,7 @@ export const askList = () => html`
 /** 파는 사람 화면 1: 라벨을 읽는다 */
 export const askPage = ({ pair, typed, ai }) => html`
 <h1>${thing(pair)}의 ${dated(pair) ? '산 날짜를' : '라벨 번호를'} <span class="line">부탁받으셨나요?</span></h1>
-<p class="lead">${dated(pair) ? '처음 산 날짜를 적으면' : '라벨을 비추면'} 리콜 대상인지 바로 나와요. 대상이면 어디서 고치거나 바꾸는지도 알려 드려요.</p>
+<p class="lead">${dated(pair) ? '처음 산 날짜를 적으면' : '라벨을 비추면'} 리콜 대상인지 나와요. 대상이면 어디서 고치거나 바꾸는지도 알려 드려요.</p>
 ${ticket({
     ai,
     state: 'apart',
