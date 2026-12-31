@@ -72,7 +72,7 @@ AI에게 따로 받은 답이 있으면 [붙여 넣어서](https://preview-uiyj-
 | 768px | 한 칸. 본문 폭 680px, 모델 목록에 '공지 뒤 4주 중 몇 주' 칸이 더해짐 | [768.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/768.png) |
 | 1280px | 두 칸. 왼쪽 400px의 라벨과 찾기는 스크롤해도 그대로, 오른쪽에 숫자와 리콜 모델 목록 | [1280.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/1280.png) |
 
-배치는 `public/style.css`의 359px 이하, 640px 이상, 900px 이상에서 바뀝니다. 모델 화면도 900px부터 왼쪽은 번호 확인, 오른쪽은 공지와 AI 답입니다. 폭 여덟 가지(320~1280px)에서 잰 가로 넘침은 0px, 가장 낮은 글자 대비는 5.94 대 1입니다([잰 값](docs/phone.md), [화면 그림](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens.png)).
+배치는 `public/style.css`의 359px 이하, 640px 이상, 900px 이상에서 바뀝니다. 모델 화면도 900px부터 왼쪽은 번호 확인, 오른쪽은 공지와 AI 답입니다. 2026-12-31에 공개 주소를 폭 여덟 가지(320~1280px)로 재니 가로 넘침은 0px, 가장 낮은 글자 대비는 5.94 대 1이었습니다([잰 값](docs/phone.md), [화면 그림](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens.png)).
 
 ## 답이 없거나 API가 멈췄을 때
 
