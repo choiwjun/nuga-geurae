@@ -87,7 +87,7 @@ export function readAnswer(result) {
   };
 }
 
-/** 여러 질문을 모아, 이번 주 AI가 권한 모델 중 공지가 있는 것 */
+/** 여러 질문을 모아, 이번 주 AI 답에 나온 모델 중 공지가 있는 것 */
 export function recalledAcross(answers) {
   const out = new Map();
   for (const a of answers) for (const r of a.recalled) {

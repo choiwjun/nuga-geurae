@@ -6,7 +6,7 @@ import { hasWords } from '../public/mine.js';
 
 const read = (name) => readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8');
 
-export const NOTICES_CHECKED_ON = '2026-12-26';
+export const NOTICES_CHECKED_ON = '2026-12-31';
 export const OFFICIAL_SEARCH = 'https://www.safetykorea.kr/recall/recallBoard';
 
 export const notices = parseCsv(read('recalls.csv'));

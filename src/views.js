@@ -338,7 +338,7 @@ ${a.recalled.length ? html`<ul class="models">${a.recalled.map((r, i) => recalle
     : a.kinds.length ? html`<p class="empty">답에 나온 모델과 짝이 맞는 공지를 찾지 못했어요. ${a.kinds.join(', ')} 공지만 견줬고, 못 찾았다고 안전하다는 뜻은 아니에요.</p>`
       : html`<p class="empty">이 물건 종류는 아직 공지를 모으지 않았어요. 살 모델을 정했다면 ${out(OFFICIAL_SEARCH, '공식 리콜 검색')}에서 이름으로 찾아보세요.</p>`}
 ${a.similar.length > 0 && html`<h3>이름이 비슷하지만 공지에 없는 모델</h3><ul class="plain">${a.similar.map((s) => html`<li><b>${s.name}</b> (${list(s.ais)}). 리콜 공지는 <a href="/m/${s.pair.id}">${s.pair.name}</a>에 대한 것이고, 공지에 이 이름은 없어요.</li>`)}</ul>`}
-${a.otherNotices.length > 0 && html`<details><summary>답에 나온 브랜드의 다른 모델 공지</summary><p class="fine">AI가 권한 모델은 아니에요. 중고로 살 때 모델 이름을 견줘 보세요.</p>${a.otherNotices.map((o) => html`<h3>${o.brand}</h3><ul class="notices">${o.list.map(noticeItem)}</ul>`)}</details>`}
+${a.otherNotices.length > 0 && html`<details><summary>답에 나온 브랜드의 다른 모델 공지</summary><p class="fine">AI 답에 나온 모델은 아니에요. 중고로 살 때 모델 이름을 견줘 보세요.</p>${a.otherNotices.map((o) => html`<h3>${o.brand}</h3><ul class="notices">${o.list.map(noticeItem)}</ul>`)}</details>`}
 ${rest.length > 0 && html`<details><summary>${a.recalled.length ? `리콜 공지가 있는 모델을 말하지 않은 AI ${rest.length}곳의 답` : `AI ${rest.length}곳의 답`}</summary><ul class="ais">${rest.map(aiBlock)}</ul></details>`}
 </section>
 ${trendSection(past, a.slug)}`;
@@ -489,7 +489,7 @@ ${category && html`<p class="fine">${out(genrankKind(category), 'GenRank.com에�
 </section>`}
 <section>
 <h2>${kind.name} 리콜 공지 ${kind.notices.length}건</h2>
-<p class="fine">${day(NOTICES_CHECKED_ON)}까지 모은 국내 공지예요.${kind.notices.length > NOTICES_SHOWN && ` 새 공지부터 ${NOTICES_SHOWN}건을 먼저 보여 줘요.`} AI가 권한 모델과는 다른 물건도 있어요.</p>
+<p class="fine">${day(NOTICES_CHECKED_ON)}까지 모은 국내 공지예요.${kind.notices.length > NOTICES_SHOWN && ` 새 공지부터 ${NOTICES_SHOWN}건을 먼저 보여 줘요.`} AI 답에 나오지 않은 모델도 있어요.</p>
 <ul class="notices">${kind.notices.slice(0, NOTICES_SHOWN).map(noticeItem)}</ul>
 ${kind.notices.length > NOTICES_SHOWN && html`<details><summary>나머지 ${kind.notices.length - NOTICES_SHOWN}건</summary><ul class="notices">${kind.notices.slice(NOTICES_SHOWN).map(noticeItem)}</ul></details>`}
 </section>`;
@@ -559,7 +559,7 @@ export function about() {
 <li>화면을 만들 때 AI에게 묻지 않아요. 맞춰 보기와 판정은 정해 둔 규칙으로만 계산해요.</li>
 </ul>
 <h2>리콜 공지</h2>
-<p>${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}의 국내 리콜 공지 중 ${kinds.join(', ')} ${notices.length}건을 ${day(NOTICES_CHECKED_ON)}에 모았어요. 공개된 공지 목록과 상세 화면에서 옮겼고, 원문과 다시 견주는 검사 프로그램을 저장소에 함께 두었어요. 다른 물건은 공식 검색에서 찾아보세요.</p>
+<p>${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}의 국내 리콜 공지 중 ${kinds.join(', ')} ${notices.length}건이에요. 공개된 공지 목록과 상세 화면에서 옮겼고, ${day(NOTICES_CHECKED_ON)}에 원문과 다시 견줬어요. 견주는 검사 프로그램도 저장소에 함께 두었어요. 다른 물건은 공식 검색에서 찾아보세요.</p>
 <h2>근거 글의 다섯 가지 표시</h2>
 <p>근거 글은 AI가 답에 붙인 인용 주소예요. 답 전체에 붙어 있어서 어느 모델의 근거인지까지는 알 수 없어요.</p>
 <ul class="plain">
