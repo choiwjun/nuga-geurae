@@ -1,4 +1,4 @@
-// 화면을 실제 크롬으로 열어 가로 넘침, 글자 대비, 누르는 곳의 크기를 잰다. 받아 쓰는 패키지는 없다.
+// 화면을 실제 크롬으로 열어 가로 넘침, 글자 대비, 누르는 곳의 크기, 확인표 숫자의 위아래 반쪽이 맞물리는지를 잰다. 받아 쓰는 패키지는 없다.
 //   CHROME=/크롬/경로 npm run measure:phone -- https://주소 [화면을 담을 폴더]
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -69,7 +69,10 @@ function measure() {
   const small = controls.sort((a, b) => a.h - b.h)[0];
   const width = document.documentElement.clientWidth;
   const wide = [...document.body.querySelectorAll('*')].filter((el) => shown(el) && el.getBoundingClientRect().right > width + 0.5).map((el) => `${el.tagName}.${el.className}`).slice(0, 3);
-  return { width, scroll: document.documentElement.scrollWidth, wide, texts, low, small, font: Math.min(...[...document.querySelectorAll('p, li, a, button, td, dd')].filter(shown).map((el) => parseFloat(getComputedStyle(el).fontSize))) };
+  // 확인표 숫자는 위아래 반쪽을 따로 그린다. 이어 붙인 표에서 두 반쪽의 글자가 같은 높이에 있어야 숫자가 눌리거나 벌어져 보이지 않는다
+  const top = (t, half) => t.querySelector(`.half.${half} > span`).getBoundingClientRect().top;
+  const slip = Math.max(0, ...[...document.querySelectorAll('.ticket.joined')].map((t) => Math.abs(top(t, 'up') - top(t, 'down'))));
+  return { width, slip, scroll: document.documentElement.scrollWidth, wide, texts, low, small, font: Math.min(...[...document.querySelectorAll('p, li, a, button, td, dd')].filter(shown).map((el) => parseFloat(getComputedStyle(el).fontSize))) };
 }
 
 const rows = [];
@@ -88,7 +91,8 @@ async function visit([name, url, mine], width) {
   const run = async (expression) => { const r = await tab('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description); return r.result.value; };
   if (mine) await run(`new Promise((ok, no) => { const end = Date.now() + 15000; (function look() { if (document.querySelector('#mine li')) ok(); else if (Date.now() > end) no(new Error('내 물건이 나오지 않음')); else setTimeout(look, 50); })(); })`);
   for (const scheme of ['light', 'dark']) {
-    await tab('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+    // 표가 맞붙는 움직임이 끝난 모습을 잰다
+    await tab('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
     await run(`new Promise((ok, no) => { const end = Date.now() + 5000; (function look() { if (matchMedia('(prefers-color-scheme: ${scheme})').matches) requestAnimationFrame(() => ok()); else if (Date.now() > end) no(new Error('화면 색이 바뀌지 않음')); else setTimeout(look, 20); })(); })`);
     rows.push({ name, width, scheme, ...(await run(`(${measure})()`)) });
     if (!shots) continue;
@@ -108,11 +112,12 @@ try {
     const low = (s) => mine.filter((r) => r.scheme === s).reduce((a, b) => (b.low.value < a.low.value ? b : a)).low;
     const cell = WIDTHS.map((w) => { const over = Math.max(...mine.filter((r) => r.width === w).map((r) => r.scroll - r.width)); if (over > 0) bad++; return over > 0 ? `${over}px 넘침` : '0'; });
     if (Math.min(low('light').value, low('dark').value) < 4.5) bad++;
+    bad += WIDTHS.filter((w) => mine.some((r) => r.width === w && r.slip >= 1)).length;
     const small = mine.filter((r) => r.small).sort((a, b) => a.small.h - b.small.h)[0]?.small;
     console.log(`| ${name} | ${cell.join(' | ')} | ${low('light').value.toFixed(2)} / ${low('dark').value.toFixed(2)} | ${small ? `${Math.round(small.h)}px` : '없음'} | ${Math.min(...mine.map((r) => r.font))}px |`);
     if (process.env.DETAIL) console.log(low('light'), low('dark'), small, mine.flatMap((r) => r.wide));
   }
-  console.log(`\n화면 ${PAGES.length}개 × 폭 ${WIDTHS.length}가지 × 밝고 어두운 화면 = ${rows.length}번, 글자 조각 ${rows.reduce((n, r) => n + r.texts, 0)}개. 기준에 못 미친 것 ${bad}개`);
+  console.log(`\n화면 ${PAGES.length}개 × 폭 ${WIDTHS.length}가지 × 밝고 어두운 화면 = ${rows.length}번, 글자 조각 ${rows.reduce((n, r) => n + r.texts, 0)}개. 확인표 숫자의 두 반쪽이 가장 크게 어긋난 곳 ${Math.max(...rows.map((r) => r.slip)).toFixed(1)}px. 기준에 못 미친 것 ${bad}개`);
   process.exitCode = bad ? 1 : 0;
 } finally {
   chrome.removeAllListeners('exit');
