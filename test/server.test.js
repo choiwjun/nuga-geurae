@@ -263,10 +263,18 @@ test('글자 읽는 프로그램: 라벨 화면이 쓰는 파일이 모두 열�
   assert.equal(gunzipSync(engine).subarray(1, 4).toString(), 'asm');
 });
 
+test('모든 화면: 맨 위에 AI 답의 출처가 보인다', async () => {
+  const get = await serve(client());
+  for (const p of ['/', '/about', '/label', '/read', '/find?q=유모차', '/q/baby-strollers-best-strollers', `/m/${pairs[0].id}`, `/k/${kinds[0].slug}`, `/b/${brands[0].slug}`, '/없는-주소']) {
+    const page = await (await get(p)).text();
+    assert.match(page.match(/<header[^]*?<\/header>/)[0], /출처: GenRank\.com/, p);
+  }
+});
+
 test('첫 화면: 숫자마다 바로 옆에 GenRank 종류 화면 링크가 있고, 나눈 수를 더하면 합계다', async () => {
   const page = await (await (await serve(client()))('/')).text();
   const block = page.slice(page.indexOf('id="now"'));
-  const lines = block.match(/GenRank 원문: .*?<\/(?:p|span><\/li)>/gs);
+  const lines = block.match(/출처: GenRank\.com .*?<\/(?:p|span><\/li)>/gs);
   assert.ok(lines?.length >= 2);
   for (const line of lines) assert.match(line, /<a href="https:\/\/www\.genrank\.com\/ko-kr\/c\/[^"]+" rel="noopener" target="_blank">/);
   const total = Number(block.match(/AI 답 <b>(\d+)개<\/b> 중/)[1]);
