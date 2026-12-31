@@ -2,6 +2,7 @@
   {
     "id": "stokke-yoyo3",
     "name": "스토케 요요3",
+    "also": "Stokke YOYO 3",
     "kind": "유모차",
     "brand": ["스토케", "Stokke"],
     "model": ["요요 ?3", "YOYO ?3"],
@@ -25,6 +26,7 @@
   {
     "id": "bugaboo-dragonfly",
     "name": "부가부 드래곤플라이",
+    "also": "부가구 Bugaboo Dragonfly",
     "kind": "유모차",
     "brand": ["부가부", "부가구", "Bugaboo"],
     "model": ["드래곤 ?플라이", "Dragonfly"],
@@ -46,6 +48,7 @@
   {
     "id": "daiichi-allie",
     "name": "다이치 앨리",
+    "also": "Daiichi 루이",
     "kind": "유모차",
     "brand": ["다이치", "Daiichi"],
     "model": ["앨리(?!스|게|베)"],
@@ -68,6 +71,7 @@
   {
     "id": "joolz-aer2-adapter",
     "name": "줄즈 에어2",
+    "also": "Joolz Aer 2 카시트 어댑터",
     "kind": "유모차",
     "brand": ["줄즈", "Joolz"],
     "model": ["에어 ?2(?!\\d)", "Aer ?2(?!\\d)"],
@@ -100,6 +104,7 @@
   {
     "id": "britax-dualfix",
     "name": "브라이텍스 듀얼픽스",
+    "also": "Britax Dualfix",
     "kind": "카시트",
     "brand": ["브라이텍스", "Britax"],
     "model": ["듀얼 ?픽스", "Dualfix"],
@@ -115,6 +120,7 @@
   {
     "id": "anker-maggo-10k",
     "name": "앤커 맥고",
+    "also": "Anker MagGo 334 A1642",
     "kind": "보조배터리",
     "brand": ["앤커", "Anker"],
     "model": ["맥고", "MagGo"],
@@ -137,6 +143,7 @@
   {
     "id": "rolligogo-e350lite",
     "name": "롤리고고 E350 라이트",
+    "also": "LGO E350 LITE",
     "kind": "전동킥보드",
     "brand": ["롤리고고", "LGO"],
     "model": ["E350 ?LITE", "E350 ?라이트"],
@@ -160,6 +167,7 @@
   {
     "id": "redwing-gt-48v",
     "name": "AU테크 레드윙 GT",
+    "also": "에이유테크 AU TECH 레드윙 GT 48V",
     "kind": "전동킥보드",
     "brand": ["AU테크", "AU ?(?:테크|TECH)", "에이유테크"],
     "model": ["레드윙 ?GT"],
@@ -182,6 +190,7 @@
   {
     "id": "nanowheel-nq-air-1000w",
     "name": "나노휠 NQ-AIR 1000W Plus+",
+    "also": "NANOWHEEL 플러스",
     "kind": "전동킥보드",
     "brand": ["나노휠", "NANOWHEEL"],
     "model": ["NQ-AIR ?1000W ?Plus(?:\\+)?", "NQ-AIR ?1000W ?플러스"],
@@ -204,6 +213,7 @@
   {
     "id": "alton-nimo-fd",
     "name": "알톤 니모 FD",
+    "also": "Alton NIMO FD",
     "kind": "전기자전거",
     "brand": ["알톤", "Alton"],
     "model": ["니모 ?FD", "NIMO ?FD"],
@@ -215,6 +225,7 @@
     "todo": "대상이면 바로 사용을 멈추고 산 곳이나 가까운 대리점에서 새 프레임으로 교환받으세요.",
     "contact": { "who": "(주)알톤스포츠", "tel": "031-859-0100" },
     "check": null,
+    "whole": "모델 이름이 이 넷 중 하나면 모두 대상이에요. 공지에 ‘전수 교환 조치’라고 적혀 있어요.",
     "ask": "안녕하세요. 알톤 니모 FD를 사려고 하는데요, 정확한 모델 이름을 알려 주실 수 있을까요? 2023년 2월 리콜 공지에 니모 FD, 플러스1, 플러스2, 에디션이 적혀 있어서요. 이 중 하나라면 새 프레임으로 교환받은 제품인지도 궁금합니다."
   }
 ]
