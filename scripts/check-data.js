@@ -1,7 +1,7 @@
-// data/ 의 두 자료를 원문과 다시 견준다. 사이트마다 robots.txt를 먼저 읽고, 막은 주소는 열지 않는다.
+// data/ 의 자료를 원문과 다시 견준다. 사이트마다 robots.txt를 먼저 읽고, 막은 주소는 열지 않는다.
 // 결과만 찍는다. 받은 글은 저장하지 않고, 자료 파일도 고치지 않는다.
 //   npm run check:data              전부
-//   npm run check:data -- recalls   공지 내용만 (disclosures: 인용한 글만, dates: 공표일만, contacts: 문의처만. 전부는 몇 분 걸림)
+//   npm run check:data -- recalls   공지 내용만 (unit-rules: 일부만 대상인 공지의 문장만, disclosures: 인용한 글만, dates: 공표일만, contacts: 문의처만. 전부는 몇 분 걸림)
 import { readFileSync } from 'node:fs';
 import { parseCsv } from '../src/csv.js';
 import { allowed } from '../src/robots.js';
@@ -13,8 +13,10 @@ const read = (name) => parseCsv(readFileSync(new URL(`../data/${name}.csv`, impo
 const has = (page, value) => value.split('(전화는 공지 참고)').every((part) => page.includes(flat(part)));
 
 const checks = {
-  // 공지 원문에 모델, 업체, 내용이 그대로 있는지 (공표일은 목록에만 있어 announcedOn에서 본다)
-  recalls: (r, page) => ['model', 'brand', 'company', 'defect', 'todo'].filter((k) => r[k] && !has(page, r[k])),
+  // 공지 원문에 모델, 인증번호, 업체, 내용이 그대로 있는지 (공표일은 목록에만 있어 announcedOn에서 본다)
+  recalls: (r, page) => [...['model', 'brand', 'company', 'defect', 'todo'].filter((k) => r[k] && !has(page, r[k])), ...r.cert.split(' ').filter((c) => !page.includes(c))],
+  // 같은 모델 가운데 일부만 대상이라고 적은 문장이 공지에 그대로 있는지
+  'unit-rules': (r, page) => (page.includes(flat(r.quote)) ? [] : ['적어 둔 문장이 안 보임']),
   // '안내 있음'이면 적어 둔 문장이 아직 글에 있는지. '못 찾음'이면 흔한 안내 문장이 새로 보이는지
   disclosures: (r, page) => (r.disclosure === 'yes'
     ? (page.includes(flat(r.quote)) ? [] : ['적어 둔 문장이 안 보임'])

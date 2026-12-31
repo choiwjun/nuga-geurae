@@ -17,6 +17,8 @@ const PAGES = [
   ['모델, 번호를 적은 뒤', '/m/stokke-yoyo3?v=142AA0062238'],
   ['종류', '/k/strollers'],
   ['브랜드', '/b/stokke'],
+  ['부탁받은 화면', '/ask/stokke-yoyo3'],
+  ['받은 표, 번호를 맞춘 뒤', '/tag/stokke-yoyo3?r=t.238.20261231&b=t.238.20261231'],
   ['라벨', '/label?m=stokke-yoyo3'],
   ['찾기', `/find?q=${encodeURIComponent('유모차')}`],
   ['만든 방법', '/about'],
@@ -57,6 +59,7 @@ function measure() {
   while (walker.nextNode()) {
     const el = walker.currentNode.parentElement;
     if (!walker.currentNode.data.trim() || !shown(el) || ['SCRIPT', 'STYLE'].includes(el.tagName)) continue;
+    if (el.closest('.blank .half')) continue; // 아직 안 읽은 반쪽의 흐린 8은 글자가 아니라 빈자리 그림이다
     texts++;
     const under = ground(el), value = ratio(over(rgba(getComputedStyle(el).color), under), under);
     if (!low || value < low.value) low = { value, text: walker.currentNode.data.trim().slice(0, 24) };
@@ -70,22 +73,25 @@ function measure() {
 }
 
 const rows = [];
-async function visit([name, url, mine], width, scheme) {
+/** 화면을 폭마다 한 번 열고, 밝은 화면과 어두운 화면은 그 자리에서 바꿔 잰다 */
+async function visit([name, url, mine], width) {
   const { browserContextId } = await call('Target.createBrowserContext');
   const { targetId } = await call('Target.createTarget', { url: 'about:blank', browserContextId });
   const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
   const tab = (method, params) => call(method, params, sessionId);
   await tab('Page.enable');
   await tab('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: shots ? 2 : 1, mobile: width < 768 });
-  await tab('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
   if (mine) await tab('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('nuga-mine', ${JSON.stringify(JSON.stringify(mine))})` });
   const loaded = once('Page.loadEventFired', sessionId);
   await tab('Page.navigate', { url: base + url });
   await loaded;
   const run = async (expression) => { const r = await tab('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description); return r.result.value; };
   if (mine) await run(`new Promise((ok, no) => { const end = Date.now() + 15000; (function look() { if (document.querySelector('#mine li')) ok(); else if (Date.now() > end) no(new Error('내 물건이 나오지 않음')); else setTimeout(look, 50); })(); })`);
-  rows.push({ name, width, scheme, ...(await run(`(${measure})()`)) });
-  if (shots) {
+  for (const scheme of ['light', 'dark']) {
+    await tab('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+    await run(`new Promise((ok, no) => { const end = Date.now() + 5000; (function look() { if (matchMedia('(prefers-color-scheme: ${scheme})').matches) requestAnimationFrame(() => ok()); else if (Date.now() > end) no(new Error('화면 색이 바뀌지 않음')); else setTimeout(look, 20); })(); })`);
+    rows.push({ name, width, scheme, ...(await run(`(${measure})()`)) });
+    if (!shots) continue;
     mkdirSync(shots, { recursive: true });
     const { data } = await tab('Page.captureScreenshot', { format: 'png' });
     writeFileSync(path.join(shots, `${PAGES.findIndex((p) => p[0] === name)}-${width}-${scheme}.png`), Buffer.from(data, 'base64'));
@@ -94,7 +100,7 @@ async function visit([name, url, mine], width, scheme) {
 }
 
 try {
-  for (const page of PAGES) await Promise.all(WIDTHS.flatMap((w) => ['light', 'dark'].map((s) => visit(page, w, s))));
+  for (const page of PAGES) await Promise.all(WIDTHS.map((w) => visit(page, w)));
   console.log(`잰 곳: ${base}\n\n| 화면 | ${WIDTHS.map((w) => `${w}`).join(' | ')} | 가장 낮은 글자 대비 (밝은 / 어두운 화면) | 가장 낮은 단추·칸 높이 | 가장 작은 글자 |\n|---|${WIDTHS.map(() => '---').join('|')}|---|---|---|`);
   let bad = 0;
   for (const [name] of PAGES) {
