@@ -1,11 +1,11 @@
 {
   "name": "nuga-geurae",
   "version": "0.1.0",
-  "description": "라벨 번호가 정부 리콜 공지의 대상인지 견주고, 공지 뒤 AI 답이 리콜을 말했는지 세는 웹 도구",
+  "description": "중고로 살 물건 한 대가 리콜 대상인지, 파는 사람과 사는 사람이 같은 라벨을 한 번씩 읽어 확인하는 웹앱",
   "type": "module",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=22.2" },
   "scripts": {
     "start": "node src/main.js",
     "dev": "node --watch src/main.js",
@@ -15,6 +15,7 @@
     "verify:live": "node scripts/verify-live.js",
     "check:data": "node scripts/check-data.js",
     "check:sources": "node scripts/check-sources.js",
+    "check:addresses": "node scripts/check-addresses.js",
     "measure:phone": "node scripts/measure-phone.js"
   }
 }
