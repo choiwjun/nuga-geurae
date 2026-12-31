@@ -46,11 +46,10 @@ export function createClient({
 
   async function saved(url) {
     if (memory.has(url)) return memory.get(url);
-    try {
-      const entry = JSON.parse(await readFile(fileOf(url), 'utf8'));
-      memory.set(url, entry);
-      return entry;
-    } catch { return null; }
+    const entry = await readFile(fileOf(url), 'utf8').then(JSON.parse).catch(() => null);
+    // 파일을 읽는 사이에 다른 요청이 새 답을 받아 왔으면 그것을 쓴다
+    if (entry && !memory.has(url)) memory.set(url, entry);
+    return memory.get(url) ?? null;
   }
 
   function keep(url, entry) {

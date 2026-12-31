@@ -14,6 +14,12 @@ const byNo = new Map(notices.map((n) => [n.no, n]));
 export const pairs = JSON.parse(read('pairs.json')).map((p) => ({ ...p, notice: byNo.get(p.notice), earlier: p.earlier && { ...p.earlier, notice: byNo.get(p.earlier.no) } }));
 const brands = JSON.parse(read('brands.json'));
 
+/** 같은 모델이라도 일부만 대상이라고 적은 공지. 공지 전문을 하나씩 읽고 그 문장을 옮겨 적었다. */
+export const unitRules = parseCsv(read('unit-rules.csv')).map((r) => ({ ...r, notice: byNo.get(r.no) }));
+
+/** 고른 공지가 모두 몇 건이고, 그중 일부만 대상인 공지가 무엇인지 */
+export const partlyRecalled = (pick = () => true) => ({ all: notices.filter(pick).length, some: unitRules.filter((r) => pick(r.notice)) });
+
 // GenRank 카테고리와, 공지를 모아 둔 물건 종류
 export const KINDS_BY_CATEGORY = {
   'products-baby-strollers': ['유모차', '카시트'],
@@ -35,6 +41,9 @@ export function plainText(text = '') {
 
 /** 답 어디에든 리콜 얘기가 있는가. '최신 리콜 기준은 제조사에서 확인하세요'처럼 스치는 말도 센다. */
 export const saysRecall = (text) => /리콜|회수|결함|무상\s?수리|사용\s?중지|\brecall/i.test(plainText(text));
+
+/** 답 어디에든 물건에 적힌 번호나 만든 날짜를 보라는 말이 있는가. 스치는 말도 센다. */
+export const saysLabel = (text) => /(?:일련|제조|인증|모델|시리얼|제품)\s?번호|시리얼|라벨|스티커|(?<![a-z])s\/n(?![a-z])|\bserial|(?:제조|생산)\s?(?:일자|연월|년월|주차|시기)/i.test(plainText(text));
 
 const anyOf = (list) => list.join('|');
 

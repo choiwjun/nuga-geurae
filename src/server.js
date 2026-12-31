@@ -1,21 +1,29 @@
 import { readFile } from 'node:fs/promises';
 import { createClient } from './genrank.js';
 import { brandOf, readAnswer, recalledAcross, saidBrand } from './answer.js';
-import { checkItem } from './check.js';
+import { checkItem, todayKst } from './check.js';
 import { find } from './find.js';
 import { MAX_CHARS, SAMPLE, noticesWithCode, readPasted } from './pasted.js';
 import { KINDS_BY_CATEGORY, NOTICES_CHECKED_ON, notices, noticesAbout, pairs } from './recalls.js';
 import { brandPageOf, brands, kinds, kindOf } from './shelves.js';
 import { countSources } from './sources.js';
 import { answersAfterNotice, compareWeeks, countAnswers, weeksAfterNotice, weeksBefore } from './weeks.js';
+import { halfPicture } from './preview.js';
+import { makeTag, readTag } from './tag.js';
+import * as tagView from './views-tag.js';
+import { SAMPLE_PAIR } from './parts.js';
 import * as view from './views.js';
 
 const questions = JSON.parse(await readFile(new URL('../data/questions.json', import.meta.url), 'utf8'));
 const SLUG = /^[a-z0-9-]{1,120}$/;
 const FILES = { '/style.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/mine.js': 'text/javascript; charset=utf-8', '/icon.svg': 'image/svg+xml' };
-for (const name of ['home', 'question', ...pairs.map((p) => p.id), ...kinds.map((k) => k.slug), 'label']) FILES[`/og/${name}.png`] = 'image/png';
+for (const name of ['home', 'question', ...pairs.map((p) => p.id), ...kinds.map((k) => k.slug), 'label', 'ask', 'tag']) FILES[`/og/${name}.png`] = 'image/png';
+for (const name of ['nuga-sans-bold', 'nuga-mono-bold']) FILES[`/fonts/${name}.woff2`] = 'font/woff2';
+FILES['/fonts/OFL.txt'] = 'text/plain; charset=utf-8';
+/** 확인표 링크마다 다른 미리보기 그림. 주소에는 결과와 끝자리만 있다. */
+const HALF = /^\/og\/half\/(target|maybe|outside)-([0-9A-Z]{3,5})\.png$/;
 const HEADERS = {
-  'Content-Security-Policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'Strict-Transport-Security': 'max-age=31536000',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -40,20 +48,21 @@ const LABEL_FILES = {
 
 const PAST_WAIT_MS = 3e3; // 지난 주 답은 덤이라 이만큼만 기다린다. 늦게 온 답은 다음 화면에 쓴다
 
-/** 붙여 넣은 글. 한글 한 글자는 주소 방식으로 9바이트라 그만큼 받고, 넘으면 null이다. */
-async function pastedText(req) {
+/** 보낸 칸 하나의 글. 한글 한 글자는 주소 방식으로 9바이트라 그만큼 받고, 넘으면 null이다. */
+async function sent(req, name, chars) {
   const parts = [];
   let size = 0;
   for await (const part of req) {
     size += part.length;
-    if (size > MAX_CHARS * 9 + 1000) return null;
+    if (size > chars * 9 + 1000) return null;
     parts.push(part);
   }
-  return (new URLSearchParams(Buffer.concat(parts).toString('utf8')).get('answer') ?? '').trim().slice(0, MAX_CHARS);
+  return (new URLSearchParams(Buffer.concat(parts).toString('utf8')).get(name) ?? '').trim().slice(0, chars);
 }
 
 /** 사람이 적은 라벨 번호나 산 날짜 */
-const asked = (url) => url.searchParams.get('v')?.trim().slice(0, 60) || null;
+const LONGEST = 60;
+const asked = (url) => url.searchParams.get('v')?.trim().slice(0, LONGEST) || null;
 
 function baseUrl(req) {
   if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, '');
@@ -113,8 +122,8 @@ export function createApp(api = createClient()) {
       const now = recalled.map((r) => row(r.pair));
       const asked = results.map((r) => ({ slug: r.question.slug, text: r.question.text, category: r.question.categories?.[0] ?? null }));
       return {
-        title: '중고 유모차 리콜 대상 확인, 라벨 사진으로 | 누가 그래',
-        description: '라벨을 비추면 유모차, 카시트, 보조배터리, 전동킥보드가 정부 리콜 대상인지 견줘요. 리콜 공지 뒤에도 AI 답에 나온 모델과 그 답의 근거 글을 누가 썼는지도 보여 줘요.',
+        title: '중고 유모차 리콜 대상, 사기 전에 확인 | 누가 그래',
+        description: '사기 전에는 파는 사람이, 받는 날에는 내가 라벨을 비춰요. 번호 반쪽 둘이 이어지는지, 유모차·카시트·보조배터리·전동킥보드가 정부 리콜 대상인지 견줘요.',
         label: true,
         wide: true,
         partial: late || savedAt !== null,
@@ -122,7 +131,7 @@ export function createApp(api = createClient()) {
           now, before: rows.filter((r) => !now.includes(r) && r.answers.length > 0).sort((a, b) => b.answers.length - a.answers.length),
           said: countAnswers(rows.map((r) => r.answers)),
           cited: countSources(recalled.flatMap((r) => r.sources)),
-          week, asked, byKind: byKind(asked, rows, now), missing, late, savedAt, receivedAt, examples: questions.examples,
+          week, asked, byKind: byKind(asked, rows, now), missing, late, savedAt, receivedAt, examples: questions.examples, today: todayKst(),
         }),
       };
     },
@@ -146,16 +155,16 @@ export function createApp(api = createClient()) {
       const picked = a.recalled.find((r) => r.pair.id === url.searchParams.get('m'))?.pair;
       const checked = picked && value ? { id: picked.id, value, result: checkItem(picked.check, value) } : null;
       return {
-        title: `${a.text} AI 답과 리콜 공지 | 누가 그래`,
+        title: `${a.text}${/[?.!]$/.test(a.text) ? '' : ':'} AI 답과 리콜 공지 | 누가 그래`,
         description: names.length
           ? `AI ${a.asked}곳의 답에 나온 ${names.join(', ')}에 리콜 공지가 있어요. 내 물건이 대상인지 확인하세요.`
-          : `AI ${a.asked}곳이 먼저 말한 이름과 인용한 글, 리콜 공지를 맞춰 본 결과예요.`,
+          : `'${a.text}'에 AI ${a.asked}곳이 먼저 말한 이름과 인용한 글이에요. 이번 주 답에서 리콜 공지와 짝이 맞는 모델은 찾지 못했어요.`,
         image: 'question',
         partial: fallback || past.missing > 0,
         body: view.questionPage({ a, fallback, savedAt, checked, past }),
       };
     },
-    async model(id, url) {
+    async model(id, url, base) {
       const pair = pairs.find((p) => p.id === id);
       if (!pair) return null;
       const value = asked(url);
@@ -167,7 +176,7 @@ export function createApp(api = createClient()) {
         image: pair.id,
         wide: true,
         partial: late || savedAt !== null,
-        body: view.modelPage({ pair, row: row(pair), brand: brandPageOf(pair), kind: kindOf(pair), week, savedAt, value, result: checkItem(pair.check, value) }),
+        body: view.modelPage({ pair, row: row(pair), brand: brandPageOf(pair), kind: kindOf(pair), week, savedAt, value, result: checkItem(pair.check, value), base }),
       };
     },
     async brand(slug) {
@@ -226,12 +235,59 @@ export function createApp(api = createClient()) {
         body: view.labelPage({ pair, value, found: value && noticesWithCode(value) }),
       };
     },
+    /** 파는 사람 화면. 라벨을 볼 사람을 기다리게 하지 않게 AI 답은 부르지 않는다. */
+    ask(id, url, base, typed) {
+      if (!id) {
+        const pair = pairs.find((p) => p.id === url.searchParams.get('m'));
+        return pair ? { redirect: `/m/${pair.id}#ask` } : {
+          title: '중고 살 때 파는 사람에게 라벨 부탁하기 | 누가 그래',
+          description: '사기 전에 파는 사람이 라벨을 비추면 리콜 대상인지 나오고, 받는 날 나머지 반쪽을 맞춰요.',
+          path: '/ask',
+          image: 'ask',
+          body: tagView.askList(),
+        };
+      }
+      const pair = pairs.find((p) => p.id === id);
+      if (!pair) return null;
+      if (!pair.check) return { redirect: `/m/${pair.id}#ask` };
+      const token = url.searchParams.get('r'), tag = readTag(pair.check, token);
+      if (token && !tag) return { redirect: `/ask/${pair.id}` };
+      return {
+        title: tag ? `${pair.name}, ${tag.result === 'outside' ? '대상 범위 밖' : '리콜 대상 번호'} | 누가 그래` : `${pair.name} ${view.onLabel(pair) ? '라벨 번호를' : '산 날짜를'} 봐 주세요 | 누가 그래`,
+        description: `${view.onLabel(pair) ? '라벨을 비추면' : '산 날짜를 적으면'} 리콜 대상인지 바로 나와요. 번호와 사진은 저장하지 않아요.`,
+        path: `/ask/${pair.id}${tag ? `?r=${token}` : ''}`,
+        image: 'ask',
+        label: view.onLabel(pair) && !tag,
+        noindex: true,
+        body: tag ? tagView.askedPage({ pair, tag, token, base }) : tagView.askPage({ pair, typed }),
+      };
+    },
+    /** 사는 사람 화면. 주소의 r은 파는 사람 반쪽, b는 내가 읽은 반쪽이다. */
+    async tag(id, url, base, typed) {
+      const pair = pairs.find((p) => p.id === id && p.check);
+      if (!pair) return null;
+      const [r, b] = ['r', 'b'].map((name) => url.searchParams.get(name));
+      const seller = readTag(pair.check, r), mine = readTag(pair.check, b), sample = url.searchParams.has('sample') && id === SAMPLE_PAIR;
+      const common = { path: `/tag/${pair.id}`, image: 'tag', noindex: true };
+      if (!seller) return { ...common, title: '링크가 잘렸어요 | 누가 그래', description: '파는 사람에게 확인표 링크를 다시 받아 주세요.', body: tagView.cutPage({ pair }) };
+      const { week, savedAt, row } = await board();
+      const today = todayKst().replaceAll('-', '');
+      return {
+        ...common,
+        title: `${pair.name} 확인표${seller.tail && `, 끝자리 ${seller.tail}`} | 누가 그래`,
+        description: `파는 사람이 라벨에서 읽은 반쪽이에요. ${seller.result === 'outside' ? '대상 범위 밖' : '리콜 대상 번호'}. 받는 날 나머지 반쪽을 맞춰 보세요.`,
+        path: `/tag/${pair.id}?r=${r}`,
+        image: seller.tail ? `half/${seller.result}-${seller.tail}` : 'tag',
+        label: view.onLabel(pair) && !mine,
+        body: tagView.tagPage({ pair, seller, mine, token: r, typed, sample, tries: { same: `o.239.${today}`, other: `t.238.${today}` }, week, savedAt, row: row(pair) }),
+      };
+    },
     async about() {
       return { title: '방법과 자료 | 누가 그래', description: 'AI 답과 리콜 공지를 어떻게 맞춰 보는지, 자료를 어디서 언제 가져왔는지 적었어요.', body: view.about() };
     },
   };
 
-  const route = (url) => {
+  const route = (url, base) => {
     const [, kind, id, extra] = url.pathname.split('/');
     if (url.pathname === '/') return pages.home();
     if (url.pathname === '/find') return pages.find(url);
@@ -239,7 +295,9 @@ export function createApp(api = createClient()) {
     if (url.pathname === '/label') return pages.label(url);
     if (url.pathname === '/read') return url.searchParams.has('sample') ? pages.read(SAMPLE, true) : pages.read();
     if (kind === 'q' && id && extra === undefined) return pages.question(id, url);
-    if (kind === 'm' && id && extra === undefined) return pages.model(id, url);
+    if (kind === 'm' && id && extra === undefined) return pages.model(id, url, base);
+    if (kind === 'ask' && extra === undefined) return pages.ask(id, url, base);
+    if (kind === 'tag' && id && extra === undefined) return pages.tag(id, url, base);
     if (kind === 'b' && id && extra === undefined) return pages.brand(id);
     if (kind === 'k' && id && extra === undefined) return pages.kind(id);
     return null;
@@ -253,13 +311,13 @@ export function createApp(api = createClient()) {
       week,
       checkedOn: NOTICES_CHECKED_ON,
       models: Object.fromEntries(pairs.map((p) => [p.id, { ais: said(p)?.ais ?? [], slug: said(p)?.questions[0].slug ?? null, notices: noticesAbout(p) }])),
-      notices: notices.map(({ no, announced, item, model, brand, url }) => ({ no, announced, item, model, brand, url })),
+      notices: notices.map(({ no, announced, item, model, cert, brand, url }) => ({ no, announced, item, model, cert, brand, url })),
     };
   }
 
   function sitemap(base) {
     const slugs = new Set([...questions.examples.map((e) => e.slug), ...questions.watch]);
-    const paths = ['/', ...[...slugs].map((s) => `/q/${s}`), ...pairs.map((p) => `/m/${p.id}`), ...kinds.map((k) => `/k/${k.slug}`), ...brands.map((b) => `/b/${b.slug}`), '/label', '/about', '/read'];
+    const paths = ['/', ...[...slugs].map((s) => `/q/${s}`), ...pairs.map((p) => `/m/${p.id}`), ...kinds.map((k) => `/k/${k.slug}`), ...brands.map((b) => `/b/${b.slug}`), '/ask', '/label', '/about', '/read'];
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `<url><loc>${base}${p}</loc></url>`).join('\n')}\n</urlset>\n`;
   }
 
@@ -275,12 +333,27 @@ export function createApp(api = createClient()) {
     let url;
     try { url = new URL(req.url, 'http://local'); } catch { return sorry(400, '주소를 읽지 못했어요', '주소를 다시 확인해 주세요.'); }
 
-    const pasting = req.method === 'POST' && url.pathname === '/read';
-    if (!pasting && req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain; charset=utf-8', 'GET만 받아요.', { Allow: url.pathname === '/read' ? 'GET, HEAD, POST' : 'GET, HEAD' });
+    const pasting = url.pathname === '/read', reading = /^\/(ask|tag)\/[a-z0-9-]+$/.exec(url.pathname)?.[1];
+    const posting = req.method === 'POST' && (pasting || reading);
+    if (!posting && req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain; charset=utf-8', 'GET만 받아요.', { Allow: pasting || reading ? 'GET, HEAD, POST' : 'GET, HEAD' });
 
     try {
-      if (pasting) {
-        const text = await pastedText(req);
+      if (posting && reading) {
+        const id = url.pathname.split('/')[2], pair = pairs.find((p) => p.id === id && p.check);
+        const typed = await sent(req, 'v', LONGEST);
+        if (typed === null) return sorry(413, '글이 너무 길어요', '라벨 번호 하나만 적어 주세요.', { Connection: 'close' });
+        const token = pair && makeTag(pair.check, typed);
+        // 번호 전체는 여기서 끝난다. 다음 주소에는 결과, 끝자리, 확인한 날만 남는다
+        if (token) {
+          const next = reading === 'ask' ? `/ask/${id}?r=${token}` : `/tag/${id}?${new URLSearchParams([['r', url.searchParams.get('r') ?? ''], ...(url.searchParams.has('sample') ? [['sample', '1']] : []), ['b', token]])}`;
+          return send(303, 'text/plain', '', { Location: next, 'Cache-Control': 'private, no-store' });
+        }
+        const p = await pages[reading](id, new URL(url.pathname + url.search, 'http://local'), base, typed);
+        if (!p || p.redirect) return sorry(404, '없는 화면이에요', '주소가 바뀌었거나 잘못 적혔어요. 물건 이름으로 다시 찾아보세요.');
+        return page(200, p, { 'Cache-Control': 'private, no-store' });
+      }
+      if (posting) {
+        const text = await sent(req, 'answer', MAX_CHARS);
         if (text === null) return sorry(413, '글이 너무 길어요', `${MAX_CHARS.toLocaleString('ko')}자까지 읽을 수 있어요. 모델 이름이 있는 부분만 붙여 넣어 주세요.`, { Connection: 'close' });
         return page(200, await pages.read(text), { 'Cache-Control': 'private, no-store' });
       }
@@ -288,17 +361,19 @@ export function createApp(api = createClient()) {
       if (url.pathname === '/robots.txt') return send(200, 'text/plain; charset=utf-8', `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
       if (url.pathname === '/sitemap.xml') return send(200, 'application/xml; charset=utf-8', sitemap(base));
       if (url.pathname === '/now.json') return send(200, 'application/json; charset=utf-8', JSON.stringify(await now()), { 'Cache-Control': 'public, max-age=300' });
-      if (FILES[url.pathname]) return send(200, FILES[url.pathname], await readFile(new URL(`../public${url.pathname}`, import.meta.url)), { 'Cache-Control': 'public, max-age=3600' });
+      if (FILES[url.pathname]) return send(200, FILES[url.pathname], await readFile(new URL(`../public${url.pathname}`, import.meta.url)), { 'Cache-Control': `public, max-age=${url.pathname.startsWith('/fonts/') ? 604800 : 3600}` });
+      const half = HALF.exec(url.pathname);
+      if (half) return send(200, 'image/png', halfPicture(half[1], half[2]), { 'Cache-Control': 'public, max-age=604800' });
       const type = LABEL_FILES[url.pathname];
       if (type) {
         const body = await readFile(new URL(url.pathname === '/check.js' ? './check.js' : `../public${url.pathname}`, import.meta.url));
         const kept = url.pathname.startsWith('/label/') ? 'public, max-age=2592000' : 'public, max-age=300';
         return send(200, type, body, { ...LABEL_HEADERS, 'Cache-Control': kept });
       }
-      const p = await route(url);
+      const p = await route(url, base);
       if (!p) return sorry(404, '없는 화면이에요', '주소가 바뀌었거나 잘못 적혔어요. 물건 이름으로 다시 찾아보세요.');
       if (p.redirect) return send(303, 'text/plain', '', { Location: p.redirect });
-      return page(200, { path: url.pathname, ...p }, { 'Cache-Control': url.searchParams.has('v') ? 'private, no-store' : p.partial ? 'no-store' : 'public, max-age=300' });
+      return page(200, { path: url.pathname, ...p }, { 'Cache-Control': ['v', 'r', 'b'].some((name) => url.searchParams.has(name)) ? 'private, no-store' : p.partial ? 'no-store' : 'public, max-age=300' });
     } catch (err) {
       if (err.status === 404) return sorry(404, 'GenRank에 없는 질문이에요', '질문이 바뀌었을 수 있어요. 물건 이름으로 다시 찾아보세요.');
       if (err.status) return sorry(503, '지금은 AI 답을 불러오지 못했어요', '잠시 뒤 다시 열어 주세요. 리콜 대상 확인은 지금도 돼요.', { 'Retry-After': String(err.retryAfter ?? 60) });

@@ -12,7 +12,7 @@ const MAKERS = new Set([
   'samchuly.co.kr', 'ssteamboy.com', 'blog.3boon1.com', 'bugaboo.com', 'joolz.co.kr',
   'orbitbabyusa.com', 'stokke.com', 'inglesina.com', 'nunababy.com', 'babyjogger.eu',
 ]);
-const SHOPS = new Set(['shopping.yahoo.com', 'cybex-shop.co.kr', 'm.crederemall.co.kr', 'bhhacerloovo.cafe24.com', 'cuddlesandcarriages.com']);
+const SHOPS = new Set(['shopping.yahoo.com', 'cybex-shop.co.kr', 'm.crederemall.co.kr', 'bhhacerloovo.cafe24.com', 'cuddlesandcarriages.com', 'babylist.com']);
 const REVIEW = new Set(['portal', 'social', 'community']);
 
 export const GROUP_LABEL = {

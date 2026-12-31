@@ -1,5 +1,5 @@
 // 사람이 붙여 넣은 AI 답 하나를 읽는다. 저장하지 않고, 네트워크도 쓰지 않는 순수 계산이다.
-import { looksLike } from './check.js';
+import { bare, checkItem, codeIn, looksLike, nearlySame } from './check.js';
 import { findPair, notices, otherNotices, pairs, plainText } from './recalls.js';
 import { describeSource, sameUrlKey } from './sources.js';
 
@@ -19,17 +19,26 @@ const KIND_WORDS = {
 export const modelCodes = (model) => (model.match(/[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*/g) ?? [])
   .filter((c) => /\d/.test(c) && c.replace(/-/g, '').length >= 4);
 
-const codeIn = (text, code) => new RegExp(`(?<![A-Za-z0-9-])${code}(?![A-Za-z0-9-])`, 'i').test(text);
+/** 공지 하나에 적힌 번호들: 모델 칸의 번호와 인증번호 */
+export const numbersOf = (notice) => [...modelCodes(notice.model), ...(notice.cert ? notice.cert.split(' ') : [])];
 
-/** 라벨에서 읽은 번호가 글자까지 같은 공지와, 짝으로 고정한 모델. 줄표와 띄어쓰기, 대소문자만 무시한다. */
+/** 번호로 찾을 수 있는 공지의 수 */
+export const NUMBERED = notices.filter((n) => numbersOf(n).length).length;
+
+/** 한 글자를 잘못 읽거나 빠뜨렸거나, 한쪽이 다른 쪽의 앞부분인가. A1112와 A1112011, 끝이 잘린 인증번호 */
+function nearly(a, b) {
+  if (nearlySame(a, b)) return true;
+  const [short, long] = [bare(a), bare(b)].sort((x, y) => x.length - y.length);
+  return short.length >= 5 && short.length >= long.length * 0.6 && long.startsWith(short);
+}
+
+/** 라벨에서 읽은 번호가 적힌 공지. 글자까지 같은 것과 비슷한 것을 나눈다. 줄표와 띄어쓰기, 대소문자는 보지 않는다. */
 export function noticesWithCode(value) {
-  const bare = (s) => s.toUpperCase().replace(/[\s-]/g, '');
-  const code = bare(value);
-  return {
-    pairs: pairs.filter((p) => p.check?.type === 'code' && bare(p.check.code) === code),
-    shaped: pairs.filter((p) => p.check?.type !== 'code' && looksLike(p.check, value)),
-    notices: notices.filter((n) => modelCodes(n.model).some((c) => bare(c) === code)),
-  };
+  const same = pairs.filter((p) => p.check?.type === 'code' && checkItem(p.check, value) === 'target');
+  const shaped = pairs.filter((p) => !same.includes(p) && looksLike(p.check, value));
+  const rest = notices.filter((n) => ![...same, ...shaped].some((p) => p.notice === n));
+  const exact = rest.filter((n) => numbersOf(n).some((c) => bare(c) === bare(value)));
+  return { pairs: same, shaped, notices: exact, near: rest.filter((n) => !exact.includes(n) && numbersOf(n).some((c) => nearly(c, value))) };
 }
 
 /** 답에 붙은 글 주소를 우리가 이미 확인한 자료와 견준다. 모르는 주소는 세기만 한다. */
@@ -52,7 +61,7 @@ export function readPasted(raw) {
   const hits = pairs.map((pair) => ({ pair, ...findPair(text, pair) }));
   const recalled = hits.filter((h) => h.said).map((h) => h.pair);
   const used = new Set(recalled.flatMap((p) => [p.notice.no, p.earlier?.no]));
-  const coded = notices.filter((n) => kinds.includes(n.kind) && !used.has(n.no) && modelCodes(n.model).some((c) => codeIn(text, c)));
+  const coded = notices.filter((n) => kinds.includes(n.kind) && !used.has(n.no) && numbersOf(n).some((c) => codeIn(text, c)));
   coded.forEach((n) => used.add(n.no));
   const others = otherNotices([{ response_text: raw }], kinds, [])
     .map((o) => ({ ...o, list: o.list.filter((n) => !used.has(n.no)) }))
