@@ -333,6 +333,13 @@ test('첫 화면: 숫자마다 바로 옆에 GenRank 종류 화면 링크가 있
   assert.match(block, /에 GenRank API에서 받은 답이에요/);
 });
 
+test('첫 화면: 네 목소리가 차례로 먼저 나오고 모델 표는 그 뒤에 온다', async () => {
+  const page = await (await (await serve(client()))('/')).text();
+  const at = ['>AI가 그래<', '>공지가 그래<', '공지끼리 번호가 다르기도 해요', '>파는 사람이 그래<', '>라벨이 그래<', 'id="models"', 'class="models"', 'id="shelves"'].map((k) => page.indexOf(k));
+  assert.ok(at.every((n, i) => n > (at[i - 1] ?? 0)), at.join(' '));
+  assert.match(page, /<a href="#models">/);
+});
+
 test('첫 화면: API가 멈추면 저장한 날을 적고, 저장한 값도 없으면 리콜 확인은 된다고 적는다', async () => {
   const api = client({ dir: path.join(dir, 'home-down') });
   await (await serve(api))('/');
