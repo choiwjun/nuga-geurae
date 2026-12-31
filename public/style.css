@@ -4,9 +4,12 @@
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
 .top, main, footer { max-width: 680px; margin: 0 auto; padding: 0 20px; }
-.top { display: flex; justify-content: space-between; align-items: center; min-height: 60px; font-size: 15px; }
+.top { display: flex; align-items: center; gap: 14px; min-height: 60px; font-size: 15px; }
 .top a { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); text-decoration: none; }
-.top .logo { color: var(--ink); font-weight: 700; font-size: 17px; }
+.top .logo { margin-right: auto; color: var(--ink); font-weight: 700; font-size: 17px; }
+.top .more { white-space: pre; }
+@media (max-width: 389px) { .top { gap: 10px; font-size: 14px; } }
+@media (max-width: 359px) { .top .more { display: none; } }
 main { padding-top: 20px; padding-bottom: 48px; }
 h1 { margin: 0 0 12px; font-size: clamp(27px, 7.4vw, 38px); line-height: 1.28; letter-spacing: -0.02em; text-wrap: balance; }
 h2 { margin: 0 0 8px; font-size: 21px; line-height: 1.4; letter-spacing: -0.01em; }
