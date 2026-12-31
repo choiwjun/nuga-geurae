@@ -6,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/server.js';
 import { createClient } from '../src/genrank.js';
-import { changes, hasWords, settle } from '../public/mine.js';
-import { noticesAbout, pairs, searchNotices } from '../src/recalls.js';
+import { changes, hasWords, isOld, settle } from '../public/mine.js';
+import { noticesAbout, pairs } from '../src/recalls.js';
 import { startFake } from './fake-genrank.js';
 
 const notice = (no, item) => ({ no, announced: '2026-01-02', item, model: 'M-1', brand: '가나', url: 'https://example.com' });
@@ -36,7 +36,19 @@ test('내 물건: 이름만 저장한 것은 그 낱말이 모두 든 새 공지
   assert.deepEqual(changes({ name: '전기 난로', week: null, notices: [] }, now).fresh, []);
   assert.equal(hasWords('a', now.notices[0]), false);
   assert.equal(hasWords('CB131R145-7001', { ...now.notices[0], cert: 'CB131R145-7001' }), true); // 번호로 저장한 것도 인증번호로 찾는다
-  assert.ok(searchNotices('유모차').length > 0);
+  // 공지에 영어로만 적힌 이름도 한글로 저장한 물건에 알린다
+  assert.equal(hasWords('줄즈', { ...now.notices[0], brand: 'Joolz', also: '줄즈 Joolz' }), true);
+  assert.equal(hasWords('중고 리콜', now.notices[0]), false);
+});
+
+test('내 물건: 바꿔 찾은 종류로 저장하면 그 종류의 새 공지를 모두 알리고, 그때 놓친 옛 공지는 새 공지라고 하지 않는다', () => {
+  const saved = { name: '아기 유모차', thing: '유모차', week: null, checked: '2026-01-05', notices: ['1', '2'] };
+  const later = { ...now, checkedOn: '2026-01-12', notices: [...now.notices, { ...notice('4', '유모차 넷'), announced: '2026-01-06' }, { ...notice('5', '아기 유모차 다섯'), announced: '2024-05-01' }] };
+  const { fresh } = changes(saved, later);
+  assert.deepEqual(fresh.map((n) => [n.no, isOld(n, saved)]), [['4', false], ['5', true]]);
+  assert.deepEqual(changes(settle(saved, later), later).fresh, []);
+  assert.equal(settle(saved, later).checked, '2026-01-12');
+  assert.equal(isOld(fresh[1], { ...saved, checked: undefined }), false);
 });
 
 test('모델마다 고정한 공지는 늘 그 모델의 공지에 들어 있다', () => {

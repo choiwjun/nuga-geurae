@@ -56,8 +56,19 @@ export async function startFake() {
       return send(200, answers[slug], { ETag: '"v1"' });
     }
     if (url.pathname.endsWith('/categories')) {
-      const hit = url.searchParams.get('q') === '유모차';
-      return send(200, { categories: hit ? [{ key: 'products-baby-strollers', name_ko: '유모차', questions: 2, match: { score: 1 } }] : [] });
+      const air = { key: 'products-home-air', name_ko: '냉난방 가전', questions: 2 };
+      const found = {
+        유모차: [{ key: 'products-baby-strollers', name_ko: '유모차', questions: 2, match: { kind: 'name', score: 1 } }],
+        온수매트: [{ ...air, match: { kind: 'question', score: 0.4 } }],
+        냉난방: [{ ...air, match: { kind: 'name', score: 0.6 } }],
+      };
+      return send(200, { categories: found[url.searchParams.get('q')] ?? [] });
+    }
+    if (url.pathname.endsWith('/categories/products-home-air/questions')) {
+      return send(200, { total: 2, questions: [
+        { slug: 'humidity', text: '시험용 제습기 질문', status: 'active' },
+        { slug: 'heating', text: '시험용 온수매트 질문', status: 'active' },
+      ] });
     }
     if (url.pathname.endsWith('/categories/products-baby-strollers/questions')) {
       return send(200, { total: 2, questions: [

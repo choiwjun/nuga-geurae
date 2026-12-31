@@ -9,6 +9,7 @@ import { createClient } from '../src/genrank.js';
 import { createApp } from '../src/server.js';
 import { pairs, partlyRecalled } from '../src/recalls.js';
 import { brands, kinds } from '../src/shelves.js';
+import { hasWords } from '../public/mine.js';
 import { answers, startFake } from './fake-genrank.js';
 
 let fake, dir, clock = 1_000_000_000_000;
@@ -126,13 +127,77 @@ test('줄즈 어댑터: 실물에 적힌 번호도 대상으로 보고, 공지�
   }
 });
 
+test('번호로 가리지 않는 공지: 모델 전체가 대상이면 대상이라고 답하고, 번호 범위가 없으면 물어볼 곳을 적는다', async () => {
+  const get = await serve(client());
+  const whole = pairs.filter((p) => p.whole);
+  assert.deepEqual(whole.map((p) => p.id), ['alton-nimo-fd']);
+  for (const p of whole) {
+    assert.ok(p.notice.defect.includes(p.whole.match(/‘(.+)’/)[1]), '옮긴 말이 공지에 있다');
+    const page = await (await get(`/m/${p.id}`)).text();
+    assert.match(page, /모두 대상이에요/);
+    assert.doesNotMatch(page, /가릴 수 없어요/);
+    assert.ok(page.indexOf(p.contact.tel) < page.indexOf('id="ask"'), '문의처가 부탁 글보다 먼저 나온다');
+  }
+  assert.match(await (await get('/m/britax-dualfix')).text(), /여기서는 가릴 수 없어요\. 판매처나 수입사에 물어보세요/);
+});
 test('찾기: 질문으로 잇고, 끝난 질문은 빼고, 빈말은 첫 화면으로', async () => {
   const get = await serve(client());
   const page = await (await get(`/find?q=${encodeURIComponent('유모차')}`)).text();
   assert.match(page, /\/q\/baby-strollers-best-strollers/);
   assert.ok(!page.includes('끝난 유모차 질문'));
-  assert.match(await (await get(`/find?q=${encodeURIComponent('없는물건')}`)).text(), /찾지 못했어요/);
+  assert.match(await (await get(`/find?q=${encodeURIComponent('없는물건')}`)).text(), /찾지 못했어요[^]*내 물건으로 저장/);
   assert.equal((await get('/find?q=%20')).status, 303);
+});
+
+test('찾기: 찾는 물건이 적힌 질문만 보여 주고, 종류만 맞으면 그렇다고 적는다', async () => {
+  const get = await serve(client());
+  for (const q of ['전기매트', '전기 매트', '온수매트']) {
+    const page = await (await get(`/find?q=${encodeURIComponent(q)}`)).text();
+    assert.match(page, /href="\/q\/heating"/, q);
+    assert.doesNotMatch(page, /제습기|종류의 질문을 보여 줘요/, q);
+  }
+  assert.match(await (await get(`/find?q=${encodeURIComponent('냉난방')}`)).text(), /'냉난방 가전' 종류의 질문을 보여 줘요[^]*href="\/q\/humidity"[^]*모아 둔 공지에서는 이 이름을 찾지 못했어요/);
+});
+
+test('찾기: 적은 말이 든 공지가 없으면 바꿔 찾은 종류를 화면에 적는다', async () => {
+  const get = await serve(client());
+  const page = await (await get(`/find?q=${encodeURIComponent('아기 유아차')}`)).text();
+  assert.match(page, /대신 '유모차' 공지를 모두 보여 줘요[^]*새 유모차 리콜 공지가 나올 때[^]*data-thing="유모차"/);
+  assert.match(page, /href="\/q\/baby-strollers-best-strollers"/);
+  const same = await (await get(`/find?q=${encodeURIComponent('유아차')}`)).text();
+  assert.match(same, /이 이름의 새 리콜 공지가 나올 때[^]*data-thing=""/);
+  assert.doesNotMatch(same, /대신 '|공지만 보여 줘요/);
+  assert.match(await (await get(`/find?q=${encodeURIComponent('휴대용 유모차')}`)).text(), /이 이름이 적힌 공지만 보여 줘요\. <a href="\/find\?q=[^"]+">유모차 공지 \d+건 모두 보기/);
+});
+
+test('찾기: 낱말이 많아도 GenRank에는 네 번까지만 묻는다', async () => {
+  const get = await serve(client());
+  const before = fake.state.hits.length;
+  await get(`/find?q=${encodeURIComponent('하나둘 셋넷 다섯 여섯 일곱 여덟')}`);
+  assert.equal(fake.state.hits.length - before, 4);
+});
+
+test('찾기: 모델로 보여 준 공지도 저장 단추에 넣어, 저장하자마자 새 공지라고 알리지 않는다', async () => {
+  const get = await serve(client());
+  const page = await (await get(`/find?q=${encodeURIComponent('줄즈')}`)).text();
+  const pair = pairs.find((p) => p.id === 'joolz-aer2-adapter');
+  assert.match(page, new RegExp(`<a class="name" href="/m/${pair.id}"`));
+  assert.match(page, new RegExp(`data-notices="${pair.notice.no}"`));
+  const { notices: now } = await (await get('/now.json')).json();
+  assert.ok(hasWords('줄즈', now.find((n) => n.no === pair.notice.no)));
+  assert.match(await (await get(`/find?q=${encodeURIComponent('드래곤플라이 플러스')}`)).text(), /공지에 없는 모델[^]*href="\/m\/bugaboo-dragonfly"/);
+});
+
+test('보조배터리에만 비행기 안내와 항공사 공지 원문이 있다', async () => {
+  const get = await serve(client());
+  for (const p of ['/m/anker-maggo-10k?v=A1642', '/k/power-banks', '/']) {
+    const page = await (await get(p)).text();
+    assert.equal(page.match(/제주항공과 에어서울은 리콜 대상 보조배터리를/g).length, 1, p);
+    if (page.includes('href="#flight"')) assert.equal(page.match(/id="flight"/g).length, 1, p);
+    assert.match(page, /href="https:\/\/www\.jejuair\.net\/[^"]+"/, p);
+    assert.match(page, /href="https:\/\/flyairseoul\.com\/[^"]+"/, p);
+  }
+  for (const p of ['/m/stokke-yoyo3', '/k/strollers']) assert.doesNotMatch(await (await get(p)).text(), /에어서울/, p);
 });
 
 test('없는 주소는 404, 다른 방식은 405, 이상한 주소는 API에 보내지 않는다', async () => {

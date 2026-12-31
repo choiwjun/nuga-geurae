@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { blur, checkItem, isCert } from '../src/check.js';
-import { findPair, notices, pairs, pairsForQuery, partlyRecalled, plainText, saysLabel, saysRecall, searchNotices, unitRules } from '../src/recalls.js';
+import { CALLED, thingIn, findPair, notices, noticesOfBrand, otherNotices, pairs, partlyRecalled, plainText, saysLabel, saysRecall, search, unitRules } from '../src/recalls.js';
 import { describeSource, sameUrlKey } from '../src/sources.js';
 import { brandOf, readAnswer, shortName } from '../src/answer.js';
 import { answers } from './fake-genrank.js';
@@ -116,12 +117,56 @@ test('브랜드가 곁에 없거나 링크 주소에만 있으면 세지 않는�
   assert.equal(said('stokke-yoyo3', '스토케 [비교](https://example.com/yoyo3-review)'), false);
 });
 
-test('찾기: 모델 이름은 짝으로, 다른 말은 공지 목록에서', () => {
-  assert.deepEqual(pairsForQuery('스토케 요요3').map((p) => p.id), ['stokke-yoyo3']);
-  assert.deepEqual(pairsForQuery('유모차'), []);
-  assert.ok(searchNotices('보바').length > 0);
-  assert.equal(searchNotices('ㅋ').length, 0);
+const foundFor = (q) => search(q).models.map((p) => p.id);
+test('찾기: 이름을 다 적지 않거나 영어로 적거나 종류만 적어도 그 모델로 간다', () => {
+  for (const p of pairs) for (const q of [p.name, p.name.split(' ')[0], p.also.split(' ')[0], p.kind]) assert.ok(foundFor(q).includes(p.id), `${q} → ${p.id}`);
+  for (const [q, id] of [['줄즈', 'joolz-aer2-adapter'], ['니모', 'alton-nimo-fd'], ['요요', 'stokke-yoyo3'], ['A1642', 'anker-maggo-10k'], ['스토케 리콜', 'stokke-yoyo3'], ['중고 다이치 앨리', 'daiichi-allie']]) assert.ok(foundFor(q).includes(id), q);
+  assert.ok(!foundFor('유모차').includes('anker-maggo-10k'));
+});
+
+test('찾기: 다른 모델은 같은 모델로 잇지 않고, 이름만 비슷하면 그렇다고 한다', () => {
+  assert.deepEqual(search('스토케 요요2'), { models: [], similar: [], notices: [], thing: undefined, instead: false });
+  assert.deepEqual(foundFor('드래곤플라이 플러스'), []);
+  assert.deepEqual(search('드래곤플라이 플러스').similar.map((s) => s.name), ['부가부 드래곤플라이 플러스']);
+  assert.deepEqual(foundFor('알톤 니모 FD 플러스3'), []);
+});
+
+test('찾기: 같은 물건을 달리 부르는 이름으로도 찾고, 적은 말이 든 공지가 없으면 무엇으로 바꿔 찾았는지 알린다', () => {
+  const count = (name) => { const { instead, notices: list } = search(name); assert.equal(instead, false); assert.ok(list.length > 0, name); return list.length; };
+  for (const names of CALLED) for (const name of names) assert.equal(count(name), count(names[0]), name);
+  assert.equal(count('전기매트') + count('온수매트'), notices.filter((n) => n.kind === '전기·온수매트').length);
+  assert.equal(count('유모차추천'), count('유모차'));
+  for (const [q, name] of [['아기 유모차', '유모차'], ['신생아 카시트', '카시트'], ['없는회사 전기요', '전기매트'], ['스토케 요요2 유아차', '유모차']]) {
+    const { instead, notices: list, thing } = search(q);
+    assert.deepEqual([instead, list.length, thing], [true, count(name), { name, count: count(name) }], q);
+  }
+  // 이름이 적힌 공지가 있으면 그것만 고르고, 그 종류의 공지가 모두 몇 건인지도 준다
+  const some = search('휴대용 유모차');
+  assert.ok(!some.instead && some.notices.length > 0 && some.notices.length < some.thing.count);
+  // 글자가 이어진 다른 말은 물건 이름으로 읽지 않는다
+  assert.deepEqual(['유아 차량용 카시트', '전기요금', '전기요리기', '보조 배터리', '노트북'].map(thingIn), ['카시트', undefined, undefined, '보조배터리', undefined]);
+  // 다른 모델이라고 아는 이름은 바꿔 찾아도 그 말을 남긴다
+  assert.deepEqual(search('드래곤플라이 플러스 유모차').similar.map((s) => s.name), ['부가부 드래곤플라이 플러스']);
+});
+
+test('찾기: 브랜드 표에 적은 이름은 한글이든 영어든 공지가 하나 이상 나온다', () => {
+  const table = JSON.parse(readFileSync(new URL('../data/brands.json', import.meta.url), 'utf8'));
+  for (const [brand, names] of Object.entries(table)) {
+    assert.ok(noticesOfBrand(brand).length > 0, brand);
+    for (const name of names) assert.ok(search(name).notices.length > 0, name);
+  }
+  for (const q of ['ㅋ', '리콜', '없는물건']) assert.equal(search(q).notices.length, 0, q);
   assert.equal(new Set(notices.map((n) => n.no)).size, notices.length);
+  assert.ok(search('유모차').notices.every((n, i, all) => !i || n.announced <= all[i - 1].announced), '새 공지부터 보여 준다');
+});
+
+test('답에 나온 브랜드의 다른 모델 공지: 회사 칸에만 적힌 이름도 찾고, 다른 회사 물건과 다른 낱말은 빼 둔다', () => {
+  const others = (text, kind) => otherNotices([{ response_text: text }], [kind], []).map((o) => [o.brand, o.list.map((n) => n.no)]);
+  assert.deepEqual(others('이어맥 팬톤 보조배터리를 권합니다', '보조배터리'), [['팬톤', ['10022115']]]);
+  assert.deepEqual(others('세그웨이 나인봇 E2', '전동킥보드·전기자전거'), [['나인봇·세그웨이', ['10012032']]]);
+  assert.deepEqual(others('브라이텍스 듀얼픽스', '카시트'), [['브라이텍스', ['10011555']]]); // '듀얼픽스 전용 쿨시트'는 다른 회사 물건
+  assert.ok(!others('콤비 카시트', '카시트')[0][1].includes('10018196')); // '파파스터프 콤비'는 파파스터프 물건
+  assert.deepEqual(others('A good combination for bankers', '카시트'), []);
 });
 
 test('같은 글 견주기: 꼬리표는 떼고 글 번호는 남긴다', () => {

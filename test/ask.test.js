@@ -101,6 +101,7 @@ test('확인할 값이 있는 모델은 모두 부탁 화면이 열리고, 없�
     const res = await get(`/ask/${pair.id}`);
     assert.equal(res.status, pair.check ? 200 : 303, pair.id);
     if (!pair.check) assert.equal(res.headers.get('location'), `/m/${pair.id}#ask`);
+    assert.doesNotMatch(await res.text(), /바로 나/, '사진을 읽는 데 몇 초에서 1분이 걸린다');
     assert.ok(list.includes(`href="/m/${pair.id}#ask"`), pair.id);
   }
   assert.equal((await get('/ask/no-such-model')).status, 404);
