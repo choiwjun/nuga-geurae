@@ -56,12 +56,12 @@ ${label && html`<script src="${LABEL}" type="module"></script>`}
 </head>
 <body${wide && html` class="wide"`}>
 <a class="skip" href="#main">본문으로 가기</a>
-<header class="top"><a class="logo" href="/">누가 그래</a><a href="/about">방법과 자료</a></header>
+<header class="top"><a class="logo" href="/">누가 그래</a>${out(GENRANK, html`<span class="more">AI 답 </span>출처: GenRank.com`)}<a href="/about">방법과 자료</a></header>
 <main id="main">
 ${body}
 </main>
 <footer>
-<p>AI 답과 인용한 글: ${out('https://www.genrank.com/ko-kr', '출처: GenRank.com')}. 리콜 공지: ${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}, ${day(NOTICES_CHECKED_ON)}에 확인.</p>
+<p>AI 답과 인용한 글: ${out(GENRANK, '출처: GenRank.com')}. 리콜 공지: ${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}, ${day(NOTICES_CHECKED_ON)}에 확인.</p>
 <p>공지를 못 찾았다고 해서 안전하다는 뜻은 아니에요. 지금 파는 제품이 대상인지는 판매처에 확인하세요.</p>
 </footer>
 </body>
@@ -122,11 +122,11 @@ function counted({ now, before, said, cited, byKind, asked, week }) {
   const span = Math.max(...seen.map((r) => r.after.weeks));
   const steady = now.filter((r) => r.after.weeks === span && r.after.seen === span).length;
   return html`<p class="fact">공지가 나온 뒤${span > 1 && ` 최근 ${span}주 동안`} 이 모델들을 말한 AI 답 <b>${said.total}개</b> 중 리콜을 함께 말한 답은 <b>${said.warned}개</b>예요.</p>
-<p class="fine">GenRank 원문: ${byKindLinks(byKind, (k) => k.said.total && `답 ${k.said.total}개 중 ${k.said.warned}개`)}</p>
+<p class="fine">출처: GenRank.com ${byKindLinks(byKind, (k) => k.said.total && `답 ${k.said.total}개 중 ${k.said.warned}개`)}</p>
 ${countedFrom({ asked, week })}
 <ul class="counted">
-${now.length > 0 && html`<li>이번 주 답에는 <b>모델 ${now.length}개</b>가 나왔어요.${span > 1 && steady > 0 && html` 그중 <b>${steady}개</b>는 공지 뒤 최근 ${span}주 내내 나왔어요.`}<br><span class="fine">GenRank 원문: ${byKindLinks(byKind, (k) => k.rows.length && `모델 ${k.rows.length}개${span > 1 ? ` 중 ${k.rows.filter((r) => r.after.weeks === span && r.after.seen === span).length}개` : ''}`)}</span></li>`}
-${cited.total > 0 && html`<li>AI 답은 인터넷 글에 기대요. 이번 주 답들의 <b>근거 글 ${cited.total}개</b> 중 파는 곳이나 만든 회사가 쓴 글이 <b>${cited.seller}개</b>, 수수료나 협찬을 받았다고 적은 글이 <b>${cited.commission}개</b>예요.${cited.notOpened > 0 && ` ${cited.notOpened}개는 열어 보지 못했어요.`}${cited.notChecked > 0 && ` ${cited.notChecked}개는 아직 확인하지 않았어요.`}<br><span class="fine">GenRank 원문: ${byKindLinks(byKind, (k) => k.cited.total && `근거 글 ${k.cited.total}개`)}</span></li>`}
+${now.length > 0 && html`<li>이번 주 답에는 <b>모델 ${now.length}개</b>가 나왔어요.${span > 1 && steady > 0 && html` 그중 <b>${steady}개</b>는 공지 뒤 최근 ${span}주 내내 나왔어요.`}<br><span class="fine">출처: GenRank.com ${byKindLinks(byKind, (k) => k.rows.length && `모델 ${k.rows.length}개${span > 1 ? ` 중 ${k.rows.filter((r) => r.after.weeks === span && r.after.seen === span).length}개` : ''}`)}</span></li>`}
+${cited.total > 0 && html`<li>AI 답은 인터넷 글에 기대요. 이번 주 답들의 <b>근거 글 ${cited.total}개</b> 중 파는 곳이나 만든 회사가 쓴 글이 <b>${cited.seller}개</b>, 수수료나 협찬을 받았다고 적은 글이 <b>${cited.commission}개</b>예요.${cited.notOpened > 0 && ` ${cited.notOpened}개는 열어 보지 못했어요.`}${cited.notChecked > 0 && ` ${cited.notChecked}개는 아직 확인하지 않았어요.`}<br><span class="fine">출처: GenRank.com ${byKindLinks(byKind, (k) => k.cited.total && `근거 글 ${k.cited.total}개`)}</span></li>`}
 </ul>`;
 }
 
