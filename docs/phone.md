@@ -1,39 +1,53 @@
 # 휴대폰 화면을 잰 값
 
-2026-12-31에 공개 주소 https://preview-uiyj--nuga-geurae.amplify.app 를 로그인 없이 열어 쟀습니다. 폭 칸의 숫자는 가로로 넘친 픽셀입니다.
+2026-12-31에 공개 주소 https://preview-uiyj--nuga-geurae.amplify.app 를 로그인 없이 열어 쟀습니다.
+
+## 폭에 따라 바뀌는 배치
+
+첫 화면입니다. 자리는 화면 맨 위와 왼쪽에서 잰 값이고, 크기는 가로×세로입니다.
+
+| 폭 | 배치 | 제목 | 노란 확인표 | 라벨 찍기 단추 | 번호 칸과 '대상인지 보기' | 그림 |
+|---|---|---|---|---|---|---|
+| 320px | 한 칸. 소개 글 16px, 표의 숫자 56px | 26px 글자 | 위 206px, 280×460px | 위 397px, 248×56px | 위 501px, 120×52px 둘 | [320.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/320.png) |
+| 360px | 한 칸. 표의 숫자 77px | 27px 글자 | 위 208px, 320×460px | 위 398px, 288×56px | 위 503px, 160×52px와 120×52px | |
+| 390px | 한 칸. 소개 글 18px, 표의 숫자 95px | 29px 글자 | 위 232px, 350×460px | 위 422px, 318×56px | 위 527px, 180×52px와 130×52px | [390.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/390.png) |
+| 430px | 한 칸. 표의 숫자 105px | 32px 글자 | 위 240px, 390×460px | 위 430px, 358×56px | 위 535px, 220×52px와 130×52px | [430.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/430.png) |
+| 768px | 한 칸. 본문 폭 640px, 표의 숫자 150px | 40px 글자 | 위 230px, 640×460px | 위 421px, 608×56px | 위 526px, 470×52px와 130×52px | [768.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/768.png) |
+| 1280px | 두 칸. 왼쪽 글 476px, 사이 64px, 오른쪽 표 540px | 44px 글자 | 위 90px, 왼쪽 640px, 540×460px | 위 280px, 508×56px | 위 385px, 370×52px와 130×52px | [1280.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/1280.png) |
+
+- 양옆 여백은 640px보다 좁을 때 20px입니다. 휴대폰 폭 네 가지 모두 '대상인지 보기'까지 스크롤 없이 보입니다(높이 800px 화면 기준).
+- 파는 사람 화면과 받은 표는 어느 폭에서나 한 칸이고, 표가 본문 폭을 다 씁니다.
+- 모델 화면은 900px부터 왼쪽 440px에 번호 확인, 오른쪽에 공지와 AI 답을 둡니다. 첫 화면의 'AI가 그래'부터 '라벨이 그래'까지는 900px부터 왼쪽 300px에 제목, 오른쪽에 글이 놓입니다.
+- 배치는 `public/style.css`의 339, 359, 389px 이하와 560, 640, 900px 이상에서 바뀝니다. 머리말은 390px보다 좁으면 글자를 14px로 줄이고, 360px보다 좁으면 'AI 답'을 빼고 '출처: GenRank.com'만 남깁니다.
+
+![위: 폭 1280px과 390px의 첫 화면. 아래: 폭 390px의 부탁받은 화면, 번호를 맞춘 표, 모델 화면, 질문 화면](screens.png)
+
+## 넘침, 글자 대비, 단추 크기
+
+폭 칸의 숫자는 가로로 넘친 픽셀입니다.
 
 | 화면 | 320 | 360 | 390 | 414 | 430 | 768 | 900 | 1280 | 가장 낮은 글자 대비 (밝은 / 어두운 화면) | 가장 낮은 단추·칸 높이 | 가장 작은 글자 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 첫 화면 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.54 / 7.46 | 44px | 14px |
 | 첫 화면, 저장한 물건 2개 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.54 / 7.46 | 44px | 14px |
 | 질문 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.54 / 7.46 | 44px | 14px |
-| 모델, 번호를 적은 뒤 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5.94 / 6.63 | 44px | 14px |
+| 모델, 번호를 적은 뒤 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.00 / 6.00 | 44px | 14px |
 | 종류 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.70 / 7.46 | 44px | 14px |
-| 브랜드 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.09 / 6.63 | 44px | 14px |
-| 라벨 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.70 / 7.46 | 44px | 14px |
+| 브랜드 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.70 / 7.46 | 44px | 14px |
+| 부탁받은 화면 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.70 / 7.46 | 52px | 14px |
+| 받은 표, 번호를 맞춘 뒤 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.00 / 6.00 | 44px | 14px |
+| 라벨 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.70 / 7.46 | 46px | 14px |
 | 찾기 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.70 / 7.46 | 44px | 14px |
 | 만든 방법 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6.70 / 7.46 | 없음 | 14px |
 
-- 화면 9개를 폭 8가지, 밝은 화면과 어두운 화면으로 모두 144번 열었습니다. 글자 조각 11,290개의 대비를 계산했고, 기준에 못 미친 것은 0개입니다.
-- 기준은 가로 넘침 0px, 글자 대비 4.5 대 1 이상입니다. 대비는 WCAG 2의 계산식을 씁니다.
-- '질문'은 [여행용 경량 유모차](https://preview-uiyj--nuga-geurae.amplify.app/q/lightweight-strollers-travel-ko), '모델'은 [스토케 요요3](https://preview-uiyj--nuga-geurae.amplify.app/m/stokke-yoyo3)에 라벨 번호를 적은 뒤의 화면입니다. '종류'와 '브랜드'는 하나씩 골라 쟀습니다.
+- 화면 11개를 폭 8가지, 밝은 화면과 어두운 화면으로 모두 176번 쟀습니다. 글자 조각 14,894개의 대비를 계산했고, 기준에 못 미친 것은 0개입니다.
+- 기준은 가로 넘침 0px, 글자 대비 4.5 대 1 이상입니다. 대비는 WCAG 2의 계산식을 씁니다. 아직 안 읽은 반쪽의 흐린 8은 글자가 아니라 빈자리를 보이는 그림이라 대비 계산에서 뺐습니다.
+- '질문'은 [여행용 경량 유모차](https://preview-uiyj--nuga-geurae.amplify.app/q/lightweight-strollers-travel-ko), '모델'은 [스토케 요요3](https://preview-uiyj--nuga-geurae.amplify.app/m/stokke-yoyo3)에 라벨 번호를 적은 뒤, '부탁받은 화면'은 [파는 사람이 여는 화면](https://preview-uiyj--nuga-geurae.amplify.app/ask/stokke-yoyo3), '받은 표'는 [두 번호를 맞춘 뒤](https://preview-uiyj--nuga-geurae.amplify.app/tag/stokke-yoyo3?r=t.238.20261231&b=t.238.20261231)입니다. '종류'와 '브랜드'는 하나씩 골라 쟀습니다.
 - 실제 휴대폰이 아니라 Chrome에서 창 폭을 바꿔 가며 쟀습니다.
 
-## 폭에 따라 바뀌는 배치
+## GenRank API가 멈췄을 때
 
-| 폭 | 배치 | 그림 |
-|---|---|---|
-| 320px | 한 칸. 번호 칸 아래로 단추가 내려가 긴 번호도 잘리지 않음 | [320.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/320.png) |
-| 390px | 한 칸. 라벨 찍기 단추, 번호 칸, '대상인지 보기'가 스크롤 없이 첫 화면에 들어옴 | [390.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/390.png) |
-| 430px | 한 칸. 같은 순서이고, 번호 칸과 단추가 한 줄 | [430.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/430.png) |
-| 768px | 한 칸. 본문 폭 680px, 모델 목록에 '공지 뒤 4주 중 몇 주' 칸이 더해짐 | [768.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/768.png) |
-| 1280px | 두 칸. 왼쪽 400px의 라벨과 찾기는 스크롤해도 그대로, 오른쪽에 숫자와 리콜 모델 목록 | [1280.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/1280.png) |
-
-배치는 `public/style.css`의 359px 이하, 640px 이상, 900px 이상에서 바뀝니다. 머리말은 390px보다 좁으면 글자를 14px로 줄이고, 360px보다 좁으면 'AI 답'을 빼고 '출처: GenRank.com'만 남깁니다. 모델 화면은 900px부터 왼쪽이 번호 확인, 오른쪽이 공지와 AI 답입니다.
-
-GenRank API가 멈췄을 때의 두 화면: [api-down.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/api-down.png). 왼쪽은 저장해 둔 답이 있을 때, 오른쪽은 없을 때입니다. 로컬 서버를 API 키 없이 띄워 찍었습니다.
-
-![위: 폭 1280px과 390px의 첫 화면. 아래: 폭 390px의 저장한 물건이 있는 첫 화면, 질문, 모델, 브랜드 화면](screens.png)
+[api-down.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/api-down.png)의 왼쪽은 저장해 둔 답이 있을 때, 오른쪽은 없을 때입니다. 로컬 서버를 API 키 없이 띄워 찍었고, 왼쪽은 답을 받은 지 6시간이 지난 것으로 시계를 앞당겼습니다. 두 화면 모두 라벨 확인은 그대로 됩니다.
 
 ## 다시 재기
 
