@@ -9,7 +9,7 @@ import { createClient } from '../src/genrank.js';
 import { createApp } from '../src/server.js';
 import { pairs } from '../src/recalls.js';
 import { brands, kinds } from '../src/shelves.js';
-import { startFake } from './fake-genrank.js';
+import { answers, startFake } from './fake-genrank.js';
 
 let fake, dir, clock = 1_000_000_000_000;
 const servers = [];
@@ -101,6 +101,24 @@ test('모델 화면: 적은 번호에 따라 결과가 바뀌고 저장하지 �
   assert.match(hit.headers.get('cache-control'), /no-store/);
   assert.match(await (await get('/m/stokke-yoyo3?v=142AA0062239')).text(), /범위에는 들지 않아요/);
   assert.ok(!(await (await get('/m/stokke-yoyo3?v=%3Cimg%20src%3Dx%3E')).text()).includes('<img'));
+});
+
+test('모델 화면: 한 글자를 잘못 읽은 대상 번호에는 결과를 내지 않고 다른 글자를 짚어 준다', async () => {
+  const get = await serve(client());
+  const page = await (await get('/m/daiichi-allie?v=C8131R214-9001')).text();
+  assert.match(page, /라벨을 한 번 더 봐 주세요/);
+  assert.match(page, /C<mark>8<\/mark>131R214-9001/);
+  assert.match(page, /CB131R214-9001/);
+  for (const no of [/대상 범위 밖/, /이 결과를 사는 사람에게 보내기/, /data-result="(?:target|maybe|outside)"/]) assert.doesNotMatch(page, no);
+});
+
+test('줄즈 어댑터: 실물에 적힌 번호도 대상으로 보고, 공지마다 번호가 다른 까닭과 원문을 보인다', async () => {
+  const get = await serve(client());
+  for (const v of ['NL311-2505001', 'NLL311-2505001']) {
+    const page = await (await get(`/m/joolz-aer2-adapter?v=${v}`)).text();
+    assert.match(page, /번호는 공지의 대상과 맞아요/, v);
+    assert.match(page, /<a href="https:\/\/www\.gov\.uk\/product-safety-alerts[^>]+>영국 공지</, v);
+  }
 });
 
 test('찾기: 질문으로 잇고, 끝난 질문은 빼고, 빈말은 첫 화면으로', async () => {
@@ -214,6 +232,22 @@ test('검색 엔진용 파일', async () => {
   assert.match(await (await get('/robots.txt')).text(), /Sitemap: http/);
 });
 
+test('사이트맵의 주소는 모두 열리고, 제목과 설명이 서로 겹치지 않고, 검색을 막지 않는다', async () => {
+  const get = await serve(client());
+  const paths = [...(await (await get('/sitemap.xml')).text()).matchAll(/<loc>https?:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1]);
+  const seen = new Set();
+  for (const p of paths.filter((x) => !x.startsWith('/q/') || answers[x.slice(3)])) { // 가짜 API가 아는 질문만
+    const res = await get(p), page = await res.text();
+    assert.equal(res.status, 200, p);
+    assert.doesNotMatch(page, /noindex/, p);
+    for (const found of [page.match(/<title>([^<]+)/)?.[1], page.match(/<meta name="description" content="([^"]+)/)?.[1]]) {
+      assert.ok(found && !seen.has(found), `${p}: ${found}`);
+      seen.add(found);
+    }
+  }
+  assert.ok(seen.size > 50);
+});
+
 test('라벨 화면: 손으로 적는 칸은 늘 있고, 고른 모델이면 결과로, 아니면 번호가 같은 공지로 간다', async () => {
   const get = await serve(client());
   const res = await get('/label?m=stokke-yoyo3');
@@ -236,6 +270,21 @@ test('라벨 화면: 손으로 적는 칸은 늘 있고, 고른 모델이면 결
   assert.match(found, /name="robots" content="noindex"/);
   assert.match(loose.headers.get('cache-control'), /no-store/);
   assert.match(await (await get('/label?m=&v=ZZ99999')).text(), /못 찾았다고 안전하다는 뜻은 아니에요/);
+  assert.match(await (await get('/label?m=&v=CB131R145-7001')).text(), /이 번호가 적힌 리콜 공지가 2건 있어요/); // 인증번호
+  assert.match(await (await get('/label?m=&v=A1112')).text(), /비슷한 번호가 적힌 공지가 있어요/);
+});
+
+test('사진에서 읽은 번호를 견줄 규칙: 고를 수 있는 물건마다 있고, 화면의 글보다 뒤에 온다', async () => {
+  const get = await serve(client());
+  for (const p of ['/', '/label', '/ask/stokke-yoyo3', '/tag/stokke-yoyo3?r=o.239.20261231']) {
+    const page = await (await get(p)).text();
+    assert.ok(page.indexOf('id="rules"') > page.indexOf('</footer>'), p);
+    const rules = JSON.parse(page.match(/data-rules="([^"]+)"/)[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&'));
+    const ids = [...page.matchAll(/<option value="([^"]+)"|id="m" value="([^"]+)"/g)].map((m) => m[1] ?? m[2]);
+    assert.ok(ids.length, p);
+    for (const id of ids) assert.deepEqual(rules[id], pairs.find((x) => x.id === id).check, `${p}: ${id}`);
+  }
+  assert.ok(!(await (await get('/m/stokke-yoyo3')).text()).includes('id="rules"')); // 비추는 칸이 없는 화면
 });
 
 test('다른 화면의 보안 규칙은 라벨 화면 때문에 느슨해지지 않는다', async () => {

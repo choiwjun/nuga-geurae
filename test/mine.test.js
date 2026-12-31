@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/server.js';
@@ -35,6 +35,7 @@ test('내 물건: 이름만 저장한 것은 그 낱말이 모두 든 새 공지
   assert.deepEqual(changes({ name: '전기 매트', week: null, notices: [] }, now).fresh.map((n) => n.no), ['3']);
   assert.deepEqual(changes({ name: '전기 난로', week: null, notices: [] }, now).fresh, []);
   assert.equal(hasWords('a', now.notices[0]), false);
+  assert.equal(hasWords('CB131R145-7001', { ...now.notices[0], cert: 'CB131R145-7001' }), true); // 번호로 저장한 것도 인증번호로 찾는다
   assert.ok(searchNotices('유모차').length > 0);
 });
 
@@ -45,14 +46,14 @@ test('모델마다 고정한 공지는 늘 그 모델의 공지에 들어 있다
 const HOUR = 3600e3;
 async function open({ patience } = {}) {
   let clock = Date.UTC(2026, 0, 6);
-  const fake = await startFake();
-  const api = createClient({ base: fake.base, key: 'test-key', dir: mkdtempSync(path.join(os.tmpdir(), 'nuga-')), now: () => clock, perMinute: 1000, ...(patience && { patience }) });
+  const fake = await startFake(), dir = mkdtempSync(path.join(os.tmpdir(), 'nuga-'));
+  const api = createClient({ base: fake.base, key: 'test-key', dir, now: () => clock, perMinute: 1000, ...(patience && { patience }) });
   const server = http.createServer(createApp(api));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   return {
     fake, later: () => { clock += 7 * HOUR; },
     get: (p) => fetch(`http://127.0.0.1:${server.address().port}${p}`),
-    close: async () => { server.closeAllConnections(); await new Promise((r) => server.close(r)); await fake.close(); },
+    close: async () => { server.closeAllConnections(); await new Promise((r) => server.close(r)); await fake.close(); rmSync(dir, { recursive: true }); },
   };
 }
 

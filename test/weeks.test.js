@@ -149,7 +149,7 @@ test('첫 화면: 지난 주 답을 못 불러오면 주 수를 적지 않고 �
   assert.equal(cache, 'no-store');
 });
 
-test('리콜을 말한 답 세기: 공지 뒤 답만, 모델을 말한 답만, 두 모델을 말한 답은 한 번만', () => {
+test('리콜과 라벨 번호를 말한 답 세기: 공지 뒤 답만, 모델을 말한 답만, 두 모델을 말한 답은 한 번만', () => {
   const [yoyo, dragonfly] = ['stokke-yoyo3', 'bugaboo-dragonfly'].map((id) => ({ ...pairs.find((p) => p.id === id) }));
   yoyo.notice = { ...yoyo.notice, announced: '2025-12-28' };
   const answer = (week_start, ...texts) => ({
@@ -157,10 +157,10 @@ test('리콜을 말한 답 세기: 공지 뒤 답만, 모델을 말한 답만, �
     responses: texts.map((response_text, i) => ({ model_id: ['anthropic/claude-haiku-5.5', 'google/gemini-3.5-flash-lite', 'openai/gpt-6-luna'][i], response_text, status: 'ok', entities: [], citations: [] })),
   });
   const rounds = [
-    answer('2026-01-04', '스토케 요요3와 부가부 드래곤플라이를 권합니다.', '스토케 요요3는 회수 공지가 있으니 번호를 확인하세요.', '리콜을 확인하세요.'),
+    answer('2026-01-04', '스토케 요요3와 부가부 드래곤플라이를 권합니다.', '스토케 요요3는 회수 공지가 있으니 일련번호를 확인하세요.', '리콜을 확인하세요.'),
     answer('2025-12-28', '스토케 요요3를 권합니다.'),
   ];
   const own = answersAfterNotice(yoyo, rounds);
-  assert.deepEqual(own.map((a) => [a.week, a.ai, a.warned]), [['2026-01-04', 'Claude', false], ['2026-01-04', 'Gemini', true]]);
-  assert.deepEqual(countAnswers([own, answersAfterNotice(dragonfly, rounds)]), { total: 2, warned: 1 });
+  assert.deepEqual(own.map((a) => [a.week, a.ai, a.warned, a.label]), [['2026-01-04', 'Claude', false, false], ['2026-01-04', 'Gemini', true, true]]);
+  assert.deepEqual(countAnswers([own, answersAfterNotice(dragonfly, rounds)]), { total: 2, warned: 1, label: 1 });
 });

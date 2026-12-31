@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkItem } from '../src/check.js';
-import { findPair, notices, pairs, pairsForQuery, plainText, saysRecall, searchNotices } from '../src/recalls.js';
+import { blur, checkItem, isCert } from '../src/check.js';
+import { findPair, notices, pairs, pairsForQuery, partlyRecalled, plainText, saysLabel, saysRecall, searchNotices, unitRules } from '../src/recalls.js';
 import { describeSource, sameUrlKey } from '../src/sources.js';
 import { brandOf, readAnswer, shortName } from '../src/answer.js';
 import { answers } from './fake-genrank.js';
@@ -33,6 +33,44 @@ test('일련번호는 경계 숫자에서 갈린다', () => {
   assert.equal(checkItem(rule, '142AB0000001'), 'outside');
   assert.equal(checkItem(rule, '몰라요'), 'unreadable');
   assert.equal(checkItem(rule, ''), null);
+  // 라벨에 함께 적힌 말과 빠진 줄표는 번호가 아니다
+  for (const v of ['S/N 142AA0062238', 'Serial No. 142AA-0062238', 'AA0062238']) assert.equal(checkItem(rule, v), 'target', v);
+});
+
+const numbered = pairs.filter((p) => p.check && p.check.type !== 'bought-by');
+/** 글자 하나를 닮은 글자로 잘못 읽은 값들. 숫자를 다른 숫자로 바꾼 것은 넣지 않는다 */
+const misreadings = (value) => [...value].flatMap((c, i) => [...'0123456789ABDGILOQSZ']
+  .filter((d) => d !== c && blur(d) === blur(c) && !(/\d/.test(c) && /\d/.test(d)))
+  .map((d) => value.slice(0, i) + d + value.slice(i + 1)));
+
+test('대상 번호의 글자 하나를 닮은 글자로 잘못 읽어도 범위 밖이라고 하지 않는다', () => {
+  for (const p of numbered) for (const v of misreadings(p.check.example)) assert.notEqual(checkItem(p.check, v), 'outside', `${p.id} ${v}`);
+  for (const [id, v] of [['stokke-yoyo3', '142A40062238'], ['stokke-yoyo3', '142AA006223B'], ['daiichi-allie', 'C8131R214-9001'], ['anker-maggo-10k', 'A164Z'], ['joolz-aer2-adapter', 'NL1311-2505001'], ['rolligogo-e350lite', 'B721R007-2100'], ['rolligogo-e350lite', 'B721R007-211001'], ['anker-maggo-10k', 'A16642']]) {
+    assert.equal(checkItem(pair(id).check, v), 'close', v);
+  }
+});
+
+test('한 글자를 빠뜨렸거나 다른 숫자까지 이어 적은 번호로는 범위 밖이라고 하지 않는다', () => {
+  for (const p of numbered) {
+    const code = p.check.example.replace(/-$/, ''), dropped = [...code].map((_, i) => code.slice(0, i) + code.slice(i + 1));
+    for (const v of [...dropped, code.replace(/\D/g, ''), `${code}011`]) assert.notEqual(checkItem(p.check, v), 'outside', `${p.id} ${v}`);
+    assert.notEqual(checkItem(p.check, '8801234567890'), 'outside', p.id); // 바코드
+  }
+});
+
+test('줄즈 어댑터: 공지 글의 앞자리와 실물에 적힌 앞자리를 모두 대상 번호로 본다', () => {
+  const { check, twoSpellings } = pair('joolz-aer2-adapter');
+  for (const v of ['NL311-2505001', 'NLL311-2505001', 'NL3112505001', 'nl311']) assert.equal(checkItem(check, v), 'maybe', v);
+  for (const v of ['NL312-2505001', 'NLL310-2505001']) assert.equal(checkItem(check, v), 'outside', v);
+  assert.equal(twoSpellings.links.length, 3);
+  assert.match(pair('joolz-aer2-adapter').notice.model, /NL311/); // 같은 공지의 모델명 칸
+});
+
+test('공지의 인증번호는 모두 인증번호 모양이고, 짝지은 모델의 번호와 같다', () => {
+  const certs = notices.filter((n) => n.cert);
+  assert.ok(certs.length > notices.length / 2);
+  for (const n of certs) for (const c of n.cert.split(' ')) assert.ok(isCert(c), `${n.no} ${c}`);
+  for (const p of pairs.filter((x) => x.check?.type === 'code' && isCert(x.check.code) && x.notice.cert)) assert.ok(p.notice.cert.split(' ').includes(p.check.code), p.id);
 });
 
 test('산 날짜는 그날까지 대상이고 없는 날짜는 판단하지 않는다', () => {
@@ -40,6 +78,7 @@ test('산 날짜는 그날까지 대상이고 없는 날짜는 판단하지 않�
   const at = (v) => checkItem(rule, v, '2026-12-22');
   assert.equal(at('2023-06-13'), 'target');
   assert.equal(at('2023.6.14'), 'outside');
+  for (const v of ['20230520', '2023년 5월 20일', '2023/05/20']) assert.equal(at(v), 'target', v);
   assert.equal(at('2023-02-30'), 'unreadable');
   assert.equal(at('2030-01-01'), 'unreadable');
 });
@@ -49,6 +88,7 @@ test('번호 모양이 아니면 대상이 아니라고 하지 않는다', () =>
   assert.equal(checkItem(pair('anker-maggo-10k').check, 'A1654'), 'outside');
   assert.equal(checkItem(pair('anker-maggo-10k').check, '맥고'), 'unreadable');
   assert.equal(checkItem(pair('daiichi-allie').check, 'CB131R214-9002'), 'outside');
+  for (const v of ['CB131R2149001', 'KC 인증번호 : CB131R214-9001']) assert.equal(checkItem(pair('daiichi-allie').check, v), 'target', v);
 });
 
 test('이름이 비슷한 다른 모델은 같은 모델로 세지 않는다', () => {
@@ -122,4 +162,24 @@ test('못 연 글은 안내를 못 찾은 글과 따로 센다', () => {
 test('답이 리콜을 말했는지는 다섯 낱말로만 본다', () => {
   for (const t of ['**리콜** 대상입니다', '회수 중입니다', '결함이 있어', '무상수리를 받으세요', '무상 수리', '사용 중지', '사용중지', 'Recall notice']) assert.ok(saysRecall(t), t);
   for (const t of ['가볍고 접기 쉽습니다', '화재에 강한 셀', '[좋은 유모차](https://example.com/recall)', '무상 배송']) assert.ok(!saysRecall(t), t);
+});
+
+test('라벨 번호를 보라는 말은 넓게 세고, 번호와 상관없는 말은 세지 않는다', () => {
+  for (const text of ['안전인증번호가 표시되어 있는지 보세요.', '제조 연월을 확인하세요.', '**시리얼** 조회', 'S/N을 보세요', '제품 라벨을 보세요']) assert.ok(saysLabel(text), text);
+  for (const text of ['전화번호로 문의하세요.', '번호판이 필요 없습니다.', '[비교](https://example.com/serial-label)', 'wheels/new']) assert.ok(!saysLabel(text), text);
+});
+
+test('일부만 대상인 공지: 모두 모아 둔 공지에 있고, 종류와 조치 구분으로 추려 센다', () => {
+  assert.equal(new Set(unitRules.map((r) => r.no)).size, unitRules.length);
+  for (const r of unitRules) {
+    assert.equal(r.notice?.url, r.url, r.no);
+    assert.ok(['번호', '날짜', '회사 화면'].includes(r.by), r.no);
+    assert.ok(r.quote.length > 10, r.no);
+  }
+  const all = partlyRecalled();
+  assert.deepEqual([all.all, all.some.length], [notices.length, unitRules.length]);
+  const own = partlyRecalled((n) => n.kind === '유모차' && n.action_type === '자발적리콜');
+  assert.equal(own.all, notices.filter((n) => n.kind === '유모차' && n.action_type === '자발적리콜').length);
+  assert.ok(own.some.some((r) => r.no === pair('stokke-yoyo3').notice.no));
+  assert.ok(own.some.every((r) => r.notice.kind === '유모차'));
 });

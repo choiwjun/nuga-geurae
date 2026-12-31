@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decode, detectionSize, findLines, lineShape, numbersIn, straighten } from '../public/label-reader.js';
-import { noticesWithCode } from '../src/pasted.js';
+import { noticesWithCode, numbersOf } from '../src/pasted.js';
+import { notices } from '../src/recalls.js';
 
 const line = (text) => ({ text });
 
@@ -46,14 +47,36 @@ test('읽은 줄에서 번호처럼 생긴 것만 고르고, 모델에 맞는 �
   assert.deepEqual(got[0], { value: '142AA0062238', line: 2, fits: true });
   assert.ok(got.every((g) => /\d/.test(g.value)));
   assert.equal(numbersIn([line('142AA 0062238')], fits)[0].value, '142AA0062238');
+  // 그대로도 맞는 번호는 옆 글자와 잇지 않는다
+  assert.equal(numbersIn([line('142AA0062238 2025')], fits)[0].value, '142AA0062238');
   assert.deepEqual(numbersIn([line('KC'), line('220V')], fits).map((g) => g.value), ['220V']);
 });
 
 test('라벨 번호로 공지 찾기: 글자까지 같을 때만', () => {
   assert.equal(noticesWithCode('a1642').pairs[0].id, 'anker-maggo-10k');
   assert.equal(noticesWithCode('B721R007 21001').pairs[0].id, 'rolligogo-e350lite');
-  const none = noticesWithCode('A164');
-  assert.equal(none.pairs.length + none.notices.length + none.shaped.length, 0);
+  // 한 글자가 빠진 번호는 같은 번호로 치지 않고 어느 물건인지 되묻는다
+  const cut = noticesWithCode('A164');
+  assert.deepEqual([cut.pairs.length, cut.notices.length, cut.shaped.map((p) => p.id)], [0, 0, ['anker-maggo-10k']]);
+  const none = noticesWithCode('A1999');
+  assert.equal(none.pairs.length + none.notices.length + none.shaped.length + none.near.length, 0);
+});
+
+test('인증번호로도 공지를 찾고, 한 번호가 공지 둘에 있으면 둘 다 보인다', () => {
+  assert.deepEqual(noticesWithCode('CB131R145-7001').notices.map((n) => n.no).sort(), ['10012987', '10017736']);
+  assert.equal(noticesWithCode('cb131r1457001').notices.length, 2);
+  for (const n of notices) for (const code of numbersOf(n)) {
+    const got = noticesWithCode(code);
+    assert.ok([...got.notices, ...[...got.pairs, ...got.shaped].map((p) => p.notice)].includes(n), `${n.no} ${code}`);
+  }
+});
+
+test('비슷한 번호의 공지는 같은 번호와 따로 보여 준다', () => {
+  const got = noticesWithCode('A1112');
+  assert.equal(got.notices.length, 0);
+  assert.deepEqual(got.near.map((n) => n.no), ['10020111']);
+  // 인증번호의 B를 8로 잘못 읽으면 어느 물건인지 되묻는다
+  assert.deepEqual(noticesWithCode('C8131R214-9001').shaped.map((p) => p.id), ['daiichi-allie']);
 });
 
 test('물건을 고르지 않은 번호: 모양이 같은 공지를 되묻고, 찾지 못했다고 하지 않는다', () => {
