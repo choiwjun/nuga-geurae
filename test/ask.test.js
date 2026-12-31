@@ -55,7 +55,7 @@ test('대상 번호면 파는 사람에게 할 일과 문의처를 알리고, �
   assert.match(page, /tel:02-6049-4045/);
   assert.match(page, new RegExp(`href="/ask/stokke-yoyo3\\?r=t\\.238\\.${TODAY}\\.y"`));
   assert.match(await text(`/tag/stokke-yoyo3?r=t.238.${TODAY}.y`), /교환이나 수리를 받았다고 했어요/);
-  assert.match(await text(`/tag/stokke-yoyo3?r=t.238.${TODAY}.n`), /교환이나 수리는 아직이라고 했어요/);
+  assert.match(await text(`/tag/stokke-yoyo3?r=t.238.${TODAY}.n`), /교환이나 수리는 아직이래요/);
 });
 
 test('받는 날 읽은 번호가 같으면 이어지고, 다르면 내가 읽은 번호의 결과를 말한다', async () => {
@@ -90,7 +90,9 @@ test('산 날짜로 가리는 모델은 라벨 대신 날짜를 묻는다', asyn
   assert.doesNotMatch(page, /id="scan"/);
   const res = await write('/ask/bugaboo-dragonfly', '2023-05-20');
   assert.equal(res.headers.get('location'), `/ask/bugaboo-dragonfly?r=t.20230520.${TODAY}`);
-  assert.match(await text(`/tag/bugaboo-dragonfly?r=t.20230520.${TODAY}`), /산 날짜 2023년 5월 20일/);
+  const received = await text(`/tag/bugaboo-dragonfly?r=t.20230520.${TODAY}`);
+  assert.match(received, /산 날짜 2023년 5월 20일/);
+  for (const p of [page, received]) assert.match(p, /<h2>영수증이 그래<\/h2>/);
 });
 
 test('확인할 값이 있는 모델은 모두 부탁 화면이 열리고, 없는 모델은 공지 화면으로 간다', async () => {
@@ -156,6 +158,16 @@ test('AI 답을 못 불러와도 파는 사람과 사는 사람은 번호를 맞
   const page = await text(`/tag/stokke-yoyo3?r=t.238.${TODAY}&b=t.238.${TODAY}`, quiet);
   assert.match(page, /번호가 이어졌어요/);
   assert.match(page, /지금은 AI 답을 불러오지 못했어요/);
+  for (const p of [page, await text('/ask/stokke-yoyo3', quiet), await text('/m/stokke-yoyo3?v=142AA0062238', quiet)]) assert.doesNotMatch(p, /class="ai"/);
+});
+
+test('AI 답이 늦으면 파는 사람을 기다리게 하지 않고, 그 줄이 빈 화면은 저장해 두지 않게 한다', async () => {
+  const never = () => new Promise(() => {});
+  const res = await (await serve({ results: never, pastResults: never }))('/ask/stokke-yoyo3', { signal: AbortSignal.timeout(3000) });
+  const page = await res.text();
+  assert.match(page, /확인표 만들기/);
+  assert.doesNotMatch(page, /class="ai"/);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
 });
 
 test('제목 글꼴과 라이선스 글을 이 서버에서 준다', async () => {
