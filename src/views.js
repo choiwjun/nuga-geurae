@@ -54,7 +54,7 @@ function counted({ now, before, said, cited, byKind, asked, week }) {
   if (!said.total) return '';
   const span = Math.max(...seen.map((r) => r.after.weeks));
   const steady = now.filter((r) => r.after.weeks === span && r.after.seen === span).length;
-  return html`<p class="fact">공지가 나온 뒤${span > 1 && ` 최근 ${span}주 동안`} 이 모델들을 말한 AI 답 <b>${said.total}개</b> 중 리콜을 함께 말한 답은 <b>${said.warned}개</b>예요. 라벨 번호나 만든 때를 말한 답은 <b>${said.label}개</b>예요.</p>
+  return html`<p class="fact">공지가 나온 뒤${span > 1 && ` 최근 ${span}주 동안`} 리콜된 모델 ${seen.length}개를 말한 AI 답 <b>${said.total}개</b> 중 리콜을 함께 말한 답은 <b>${said.warned}개</b>예요. 라벨 번호나 만든 때를 말한 답은 <b>${said.label}개</b>예요.</p>
 <p class="fine">출처: GenRank.com ${byKindLinks(byKind, (k) => k.said.total && `답 ${k.said.total}개 중 ${k.said.warned}개`)}</p>
 ${countedFrom({ asked, week })}
 <ul class="counted">
@@ -83,7 +83,8 @@ function partly() {
 <p>가르는 기준은 라벨에 적힌 번호가 ${by(seats.some, '번호')}건, 날짜가 ${by(seats.some, '날짜')}건이에요. 모델 이름만 보고는 알 수 없어요.</p>
 <p class="fine">출처: ${out(OFFICIAL_SEARCH, '국가기술표준원 리콜 공지')}. 모아 둔 ${every.all}건의 글을 하나씩 읽고 ${day(NOTICES_CHECKED_ON)}에 셌어요. 전체로는 ${every.all}건 중 ${every.some.length}건, 회사가 스스로 낸 공지로는 ${volunteered.all}건 중 ${volunteered.some.length}건이에요. 공지에 붙은 그림 속 글자는 읽지 않았어요.</p>
 <details class="from"><summary>일부만 대상인 공지 ${every.some.length}건과 그 문장</summary>
-<ul class="notices">${every.some.map((r) => html`<li>${out(r.url, noticeName(r.notice))}<br><span class="fine">${day(r.notice.announced)} 공지, 가르는 기준: ${r.by}. “${r.quote}”</span></li>`)}</ul></details>`;
+<ul class="notices">${every.some.map((r) => html`<li>${out(r.url, noticeName(r.notice))}<br><span class="fine">${day(r.notice.announced)} 공지, 가르는 기준: ${r.by}. “${r.quote}”</span></li>`)}</ul></details>
+<ul class="counted">${pairs.filter((p) => p.twoSpellings).map((p) => html`<li><b>공지끼리 번호가 다르기도 해요.</b> <a href="/m/${p.id}">${p.name}</a>의 ${p.twoSpellings.text}<br><span class="fine">${[{ name: '한국 공지', url: p.notice.url }, ...p.twoSpellings.links].map((l, i) => html`${i > 0 && ', '}${out(l.url, l.name)}`)}</span></li>`)}</ul>`;
 }
 
 /** 첫 화면의 한 목소리. 이름은 왼쪽에, 센 값과 근거는 오른쪽에 둔다. */
@@ -93,6 +94,7 @@ const voice = ({ who, id, head, body }) => html`<section class="voice" aria-labe
 </section>`;
 
 export function home({ now, before, said, cited, byKind, examples, week, missing, late, savedAt, receivedAt, asked, today }) {
+  const named = now.length + before.length;
   return html`
 <div class="hero">
 <div class="pitch">
@@ -118,12 +120,10 @@ ${voice({
     id: 'now',
     head: said.total > 0 && said.warned === 0 ? '리콜된 모델을 말하면서, 리콜은 말하지 않아요' : '리콜된 뒤에도 AI 답에 나온 모델',
     body: html`${savedAt && fallbackNote(savedAt)}
-${now.length + before.length > 0
+${named > 0
     ? html`${counted({ now, before, said, cited, byKind, asked, week })}
-${!savedAt && receivedAt && receivedNote(receivedAt)}
-${now.length > 0 && html`<h3>이번 주 답에 나온 모델 ${now.length}개</h3>${modelList(now, week)}`}
-${before.length > 0 && html`<h3>지난 세 주에 나온 모델 ${before.length}개</h3>${modelList(before, week)}`}
-<p class="fine">이름을 누르면 근거 글과 GenRank의 답 원문이 나와요. 근거 글은 답 전체에 붙은 것이라 이 모델 얘기가 없는 글도 있어요.</p>`
+<p class="go"><a href="#models">어떤 모델인지 보기</a></p>
+${!savedAt && receivedAt && receivedNote(receivedAt)}`
     : missing ? html`<p class="empty">지금은 AI 답을 불러오지 못했어요. 리콜 대상 확인은 지금도 돼요.</p>${pairLinks()}`
       : html`<p class="empty">이번 주에는 공지와 짝이 맞는 모델을 찾지 못했어요.</p>`}
 ${missing > 0 && now.length > 0 && html`<p class="note">질문 ${missing}개는 불러오지 못해 빠졌어요.</p>`}
@@ -152,6 +152,14 @@ ${voice({
 <p>스토케 요요3 공지는 AA 뒤의 숫자가 0062239보다 작은 제품만 대상으로 적었어요. 그래서 네 목소리 중 마지막은 손에 든 라벨이에요.</p>
 <p class="fine">${out(pairs[0].notice.url, `${day(pairs[0].notice.announced)} 리콜 공지`)}</p>`,
   })}
+${named > 0 && html`<section class="voice" aria-labelledby="models">
+<div class="says"><h2 id="models">AI 답에 나온 리콜 모델 ${named}개</h2></div>
+<div class="told">
+${now.length > 0 && html`<h3>이번 주 답에 나온 모델 ${now.length}개</h3>${modelList(now, week)}`}
+${before.length > 0 && html`<h3>지난 세 주에 나온 모델 ${before.length}개</h3>${modelList(before, week)}`}
+<p class="fine">이름을 누르면 근거 글과 GenRank의 답 원문이 나와요. 근거 글은 답 전체에 붙은 것이라 이 모델 얘기가 없는 글도 있어요.</p>
+</div>
+</section>`}
 <section class="voice" aria-labelledby="shelves">
 <div class="says"><h2 id="shelves">다른 물건 찾기</h2></div>
 <div class="told">
