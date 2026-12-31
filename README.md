@@ -2,60 +2,12 @@
 
 **유모차, 카시트, 보조배터리, 전동킥보드의 라벨 번호를 정부 리콜 공지와 견줘, 내 물건이 리콜 대상인지 알려 주는 웹앱입니다.**
 
-중고 유모차나 전동킥보드를 받은 자리에서 라벨 사진을 고르거나 번호를 적어 씁니다. 아래에는 리콜 공지가 나온 뒤에도 AI 답에 나온 모델이 있습니다. 그 답이 리콜을 함께 말했는지, 그 답이 기댄 글은 누가 썼는지 셉니다.
+중고 유모차나 전동킥보드를 받은 자리에서 라벨 사진을 고르거나 번호를 적어 씁니다. 리콜 공지가 나온 뒤에도 그 모델을 말한 AI 답이 몇 개인지, 그 답이 리콜을 함께 말했는지, 그 답이 기댄 글은 누가 썼는지도 셉니다.
 
-2026-12-27 주까지 질문 9개의 최근 4주 답에서 센 값입니다.
-
-- 공지가 나온 뒤 그 모델을 말한 AI 답 **68개 중 리콜을 함께 말한 답은 0개**입니다. 같은 답 어디에든 리콜, 회수, 결함, 무상 수리, 사용 중지가 있으면 말한 것으로 셉니다. 답 하나는 AI 한 곳이 질문 하나에 한 주에 한 답입니다. GenRank 원문: [유모차·카시트](https://www.genrank.com/ko-kr/c/products-baby-strollers) 42개 중 0개, [보조배터리](https://www.genrank.com/ko-kr/c/products-electronics-power) 8개 중 0개, [전동킥보드·전기자전거](https://www.genrank.com/ko-kr/c/products-vehicles-micromobility) 18개 중 0개.
-- 이번 주 답에 나온 모델은 6개입니다. 그중 5개는 공지 뒤 최근 4주 내내 나왔습니다. GenRank 원문: [유모차·카시트](https://www.genrank.com/ko-kr/c/products-baby-strollers) 4개 중 3개, [보조배터리](https://www.genrank.com/ko-kr/c/products-electronics-power) 1개 중 1개, [전동킥보드·전기자전거](https://www.genrank.com/ko-kr/c/products-vehicles-micromobility) 1개 중 1개.
-- 이번 주 그 답들이 근거로 든 글은 116개입니다. 파는 곳이나 만든 회사가 쓴 글이 18개, 수수료나 협찬을 받았다고 적은 글이 25개입니다. 20개는 열어 보지 못했고, 1개는 아직 확인하지 않았습니다. GenRank 원문: [유모차·카시트](https://www.genrank.com/ko-kr/c/products-baby-strollers) 79개, [보조배터리](https://www.genrank.com/ko-kr/c/products-electronics-power) 19개, [전동킥보드·전기자전거](https://www.genrank.com/ko-kr/c/products-vehicles-micromobility) 18개.
-
-세는 코드는 `src/weeks.js`의 `answersAfterNotice`와 `countAnswers`이고, 센 답은 모델마다 GenRank 원문 링크로 이어집니다. 첫 화면의 합계 바로 아래에는 물건 종류마다 나눈 수와 GenRank의 그 종류 화면 링크가 있습니다. 이 숫자는 첫 화면에 있고, 새 주 답이 나오면 다시 셉니다. 리콜을 말한 답이 생기면 그 수가 그대로 나옵니다.
-
-화면에서 하는 일은 이렇습니다.
-
-1. 첫 화면 맨 위에서 라벨 사진을 고르거나 번호를 적습니다. 사진은 기기 밖으로 나가지 않습니다.
-2. 내 물건이 공지의 대상 범위에 드는지, 대상이면 무엇을 할지와 문의처가 나옵니다.
-3. 중고로 산다면 바로 아래에서 판매자에게 물어볼 문장을 복사합니다.
-4. 모델 목록에서 이름을 누르면 어느 AI가 어느 주에 그 모델을 말했는지, 그 답이 든 글을 누가 썼는지 나옵니다.
-5. '내 물건으로 저장'을 누르면 첫 화면에 남습니다. 새 주에 그 모델이 또 AI 답에 나오거나 새 공지가 생기면 표시합니다. 저장한 것은 그 브라우저에만 있습니다.
-
-## 화면 배치
-
-폭에 따라 배치가 바뀝니다. 코드는 `public/style.css`의 `@media (max-width: 359px)`, `(min-width: 640px)`, `(min-width: 900px)`입니다.
-
-| 폭 | 배치 | 그림 |
-|---|---|---|
-| 320px | 한 칸. 번호 칸 아래로 단추가 내려가 긴 번호도 잘리지 않음 | [320px 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/320.png) |
-| 390px | 한 칸. 라벨 찍기 단추, 번호 칸, '대상인지 보기'가 스크롤 없이 첫 화면에 들어옴 | [390px 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/390.png) |
-| 430px | 한 칸. 같은 순서이고, 번호 칸과 단추가 한 줄 | [430px 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/430.png) |
-| 768px | 한 칸. 본문 폭을 680px로 묶고, 모델 목록에 '공지 뒤 4주 중 몇 주' 칸이 더해짐 | [768px 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/768.png) |
-| 1280px | 두 칸. 왼쪽 400px의 라벨과 찾기는 스크롤해도 그대로 있고, 오른쪽에 숫자와 리콜 모델 목록 | [1280px 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/1280.png) |
-
-모델 화면도 900px부터 왼쪽은 번호 확인, 오른쪽은 공지와 AI 답으로 나뉩니다. 리콜 모델은 라벨 꼬리표 모양의 한 줄이고, 누르면 근거가 펼쳐집니다.
-
-AI 답과 인용한 글의 출처: [GenRank.com](https://www.genrank.com/ko-kr)
-
-AI에게 따로 받은 답이 있으면 [붙여 넣어서](https://preview-uiyj--nuga-geurae.amplify.app/read) 같은 방법으로 찾을 수도 있습니다. 붙여 넣은 글은 저장하지 않습니다.
-
-써 보기: https://preview-uiyj--nuga-geurae.amplify.app (로그인 없음)
-
-시연 영상(54초, 공개 주소에서 찍음): https://youtu.be/jxpz-GNKpNo
-
-휴대폰 화면: 폭 320~1280px 여덟 가지에서 가로 넘침 0px, 가장 낮은 글자 대비 5.94 대 1 ([잰 값](docs/phone.md), [화면 그림](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens.png))
-
-## 심사 항목마다 볼 곳
-
-| 항목 | 화면 | 내용 | 코드 |
-|---|---|---|---|
-| 독창성 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/) | 공지가 나온 뒤 그 모델을 말한 AI 답 중 리콜을 함께 말한 답의 수, 그 답의 근거 글을 쓴 곳. 같은 모델이라도 내 라벨 번호에 따라 결과가 다름 | `src/weeks.js`, `src/sources.js`, `src/check.js` |
-| 데이터의 새 쓰임 | [여행용 경량 유모차 질문](https://preview-uiyj--nuga-geurae.amplify.app/q/lightweight-strollers-travel-ko) | GenRank의 AI 답을 정부 리콜 공지, 근거 글의 수수료 안내와 이음 | `src/recalls.js`, `data/pairs.json`, `data/disclosures.csv` |
-| 사용자와 문제 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/)의 '내 물건' | 중고 물건을 받은 자리에서 열고, 저장한 물건에 새 소식이 있으면 다시 봄 | `public/mine.js` |
-| 핵심 기능 | [스토케 요요3](https://preview-uiyj--nuga-geurae.amplify.app/m/stokke-yoyo3), [라벨 비추기](https://preview-uiyj--nuga-geurae.amplify.app/label?m=stokke-yoyo3) | 라벨 번호를 적거나 사진에서 읽으면 대상인지, 할 일, 문의처, 판매자에게 물을 문장이 나옴 | `src/check.js`, `public/label.js`, `public/label-reader.js` |
-| 디자인과 만듦새 | 화면 그림 [320](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/320.png), [390](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/390.png), [430](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/430.png), [768](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/768.png), [1280](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/1280.png), [잰 값](docs/phone.md) | 320~899px 한 칸, 900px부터 두 칸. 폭 여덟 가지의 가로 넘침과 글자 대비 | `public/style.css`, `scripts/measure-phone.js` |
-| 검색 노출 | [sitemap.xml](https://preview-uiyj--nuga-geurae.amplify.app/sitemap.xml) | 질문 11개, 모델 10개, [물건 종류](https://preview-uiyj--nuga-geurae.amplify.app/k/strollers) 5개, [브랜드](https://preview-uiyj--nuga-geurae.amplify.app/b/stokke) 10개마다 주소, 제목, 설명, 미리보기 그림. 본문은 첫 HTML에 있음 | `src/views.js`, `src/shelves.js`, `src/server.js`, `public/og/` |
-| GenRank.com 연결 | [첫 화면](https://preview-uiyj--nuga-geurae.amplify.app/)의 숫자와 모델 목록 | 합계 네 가지(답, 리콜을 말한 답, 모델, 근거 글)마다 바로 아래에 GenRank 물건 종류 화면 링크, 센 답은 모델마다 질문 원문과 측정한 주로, 브랜드 화면이 있는 모델은 브랜드로 이어짐 | `src/views.js` |
-| 안정성 | [API가 멈췄을 때 화면](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/api-down.png) | API가 늦거나 멈추거나 답의 꼴이 다르면 저장해 둔 값을 보여 주고 그날을 적음. 저장한 값도 없으면 라벨 번호 확인은 된다고 적음 | `src/genrank.js`, `test/server.test.js`, `test/mine.test.js` |
+- 써 보기: https://preview-uiyj--nuga-geurae.amplify.app (로그인 없음)
+- 시연 영상(54초, 공개 주소에서 찍음): https://youtu.be/jxpz-GNKpNo
+- AI 답과 인용한 글의 출처: GenRank.com (https://www.genrank.com/ko-kr)
+- 리콜 공지의 출처: 국가기술표준원 제품안전정보센터 (https://www.safetykorea.kr/recall/recallBoard)
 
 ## 실행
 
@@ -67,16 +19,6 @@ npm test                          # 키 없이 돕니다
 GENRANK_API_KEY=내_키 npm run verify:live
 ```
 
-| 환경 변수 | 뜻 |
-|---|---|
-| `GENRANK_API_KEY` | GenRank 공개 API 키. 서버에서만 읽습니다 |
-| `PORT`, `HOST` | 기본 3000, 0.0.0.0 |
-| `SITE_URL` | 검색 엔진에 알릴 주소 (선택) |
-
-`npm run build`는 자주 여는 질문의 이번 주와 지난 세 주 답을 미리 받아 `.snapshot/`에 둡니다. API 한도를 지키느라 2분쯤 걸립니다. 키가 없으면 건너뜁니다.
-
-공개 주소는 AWS Amplify Gen 3에 올린 것입니다. 설정은 `amplify.jsonc`에 있고, API 키는 Amplify의 비밀 값으로만 넣습니다. 올릴 때마다 위의 `build`가 먼저 돌아 답을 함께 묶습니다.
-
 ## 쓰는 GenRank API
 
 | 경로 | 쓰는 곳 |
@@ -87,9 +29,86 @@ GENRANK_API_KEY=내_키 npm run verify:live
 | `GET /api/v2/categories?q=` | 적은 말을 물건 종류로 잇기 |
 | `GET /api/v2/categories/{key}/questions` | 그 종류로 AI에게 물은 질문 |
 
-받은 답은 6시간 동안 다시 쓰고, 그 뒤에는 `ETag`로 바뀌었는지만 묻습니다. 지난 주 답은 바뀌지 않으므로 한 달 동안 다시 씁니다. 지난 주 답에는 분당 요청 몫의 절반까지만 쓰고, 못 받은 주가 있으면 화면에 적습니다. API가 안 되거나 4초 넘게 늦으면 저장해 둔 값을 보여 주고, 첫 화면과 질문·모델 화면에 언제 저장한 값인지 적습니다. 저장해 둔 값도 없으면 라벨 번호 확인만 먼저 쓸 수 있게 안내합니다.
-
 각 화면은 GenRank.com의 같은 질문(`/q/`), 브랜드(`/e/`), 물건 종류(`/c/`) 화면으로 이어집니다. 주소는 API가 준 이름으로만 만듭니다.
+
+## 센 값
+
+2026-12-27 주까지 질문 9개의 최근 4주 답에서 셌습니다. 공지가 나온 뒤 그 모델을 말한 AI 답 **68개 중 리콜을 함께 말한 답은 0개**입니다.
+
+| 출처: GenRank.com | 공지 뒤 그 모델을 말한 답 | 그중 리콜을 말한 답 | 이번 주에 나온 모델 | 그중 4주 내내 | 이번 주 답의 근거 글 |
+|---|---|---|---|---|---|
+| [유모차·카시트](https://www.genrank.com/ko-kr/c/products-baby-strollers) | 42 | 0 | 4 | 3 | 79 |
+| [보조배터리](https://www.genrank.com/ko-kr/c/products-electronics-power) | 8 | 0 | 1 | 1 | 19 |
+| [전동킥보드·전기자전거](https://www.genrank.com/ko-kr/c/products-vehicles-micromobility) | 18 | 0 | 1 | 1 | 18 |
+| 합계 | **68** | **0** | 6 | 5 | 116 |
+
+- 답 하나는 AI 한 곳이 질문 하나에 한 주에 한 답입니다. 같은 답 어디에든 리콜, 회수, 결함, 무상 수리, 사용 중지가 있으면 리콜을 말한 답으로 셉니다.
+- 근거 글 116개 중 파는 곳이나 만든 회사가 쓴 글이 18개, 수수료나 협찬을 받았다고 적은 글이 25개입니다. 20개는 열어 보지 못했고, 1개는 아직 확인하지 않았습니다.
+- 첫 화면에 같은 숫자가 있고, 새 주 답이 나오면 다시 셉니다. 리콜을 말한 답이 생기면 그 수가 그대로 나옵니다. 세는 코드는 `src/weeks.js`의 `answersAfterNotice`와 `countAnswers`이고, 센 답은 모델마다 GenRank 원문 링크로 이어집니다.
+
+## 쓰는 순서
+
+1. 첫 화면 맨 위에서 라벨 사진을 고르거나 번호를 적습니다. 사진은 기기 밖으로 나가지 않습니다.
+2. 내 물건이 공지의 대상 범위에 드는지, 대상이면 무엇을 할지와 문의처가 나옵니다.
+3. 중고로 산다면 바로 아래에서 판매자에게 물어볼 문장을 복사합니다.
+4. 모델 목록에서 이름을 누르면 어느 AI가 어느 주에 그 모델을 말했는지, 그 답이 든 글을 누가 썼는지 나옵니다.
+5. '내 물건으로 저장'을 누르면 첫 화면에 남습니다. 새 주에 그 모델이 또 AI 답에 나오거나 새 공지가 생기면 표시합니다. 저장한 것은 그 브라우저에만 있습니다.
+
+AI에게 따로 받은 답이 있으면 [붙여 넣어서](https://preview-uiyj--nuga-geurae.amplify.app/read) 같은 방법으로 찾을 수도 있습니다. 붙여 넣은 글은 저장하지 않습니다.
+
+## 화면
+
+- **순서:** 물건을 받은 자리에서 여는 화면이라 할 일(라벨 찍기, 번호 적기)이 맨 위에 있습니다. 센 값과 모델 목록은 그 아래입니다. AI 답의 출처는 모든 화면의 머리말과 바닥글에 있습니다.
+- **글자:** 본문 17px, 줄 간격 1.65이고 낱말 중간에서 줄을 바꾸지 않습니다. 글꼴 파일은 내려받지 않고 기기에 있는 것을 씁니다(Pretendard, Apple SD Gothic Neo, Noto Sans KR, 맑은 고딕 순서). 폭이 390px보다 좁으면 머리말만 15px에서 14px로 줄입니다.
+- **여백:** 양옆 20px입니다. 라벨 찍기 단추는 높이 56px, 번호 칸과 확인 단추는 52px이고 다른 단추도 44px 이상입니다.
+- **색:** 흰 바탕에 먹색입니다. 빨강 하나를 대상과 맞을 때의 결과, 센 답의 수, 저장한 물건의 새 소식에 씁니다. 어두운 화면의 색은 따로 정했습니다.
+- **모델 목록:** 구멍 뚫린 라벨 꼬리표 모양의 한 줄이고, 누르면 근거가 펼쳐집니다.
+
+| 폭 | 배치 | 그림 |
+|---|---|---|
+| 320px | 한 칸. 번호 칸 아래로 단추가 내려가 긴 번호도 잘리지 않음 | [320.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/320.png) |
+| 390px | 한 칸. 라벨 찍기 단추, 번호 칸, '대상인지 보기'가 스크롤 없이 첫 화면에 들어옴 | [390.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/390.png) |
+| 430px | 한 칸. 같은 순서이고, 번호 칸과 단추가 한 줄 | [430.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/430.png) |
+| 768px | 한 칸. 본문 폭 680px, 모델 목록에 '공지 뒤 4주 중 몇 주' 칸이 더해짐 | [768.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/768.png) |
+| 1280px | 두 칸. 왼쪽 400px의 라벨과 찾기는 스크롤해도 그대로, 오른쪽에 숫자와 리콜 모델 목록 | [1280.png](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/1280.png) |
+
+배치는 `public/style.css`의 359px 이하, 640px 이상, 900px 이상에서 바뀝니다. 모델 화면도 900px부터 왼쪽은 번호 확인, 오른쪽은 공지와 AI 답입니다. 폭 여덟 가지(320~1280px)에서 잰 가로 넘침은 0px, 가장 낮은 글자 대비는 5.94 대 1입니다([잰 값](docs/phone.md), [화면 그림](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens.png)).
+
+## 답이 없거나 API가 멈췄을 때
+
+| 때 | 화면에 나오는 말 |
+|---|---|
+| API가 멈추거나 4초 넘게 늦음 | '지금 GenRank에서 답이 오지 않아 (날짜)에 저장해 둔 값을 보여 줘요.' ([그림](https://raw.githubusercontent.com/choiwjun/nuga-geurae/main/docs/screens/api-down.png)) |
+| 저장한 값도 없음 | '지금은 AI 답을 불러오지 못했어요. 리콜 대상 확인은 지금도 돼요.' |
+| 지난 주 답 일부를 못 받음 | '지난 주 답 일부를 지금 불러오지 못해, …' |
+| 공지와 짝이 맞는 모델이 없음 | '이번 주에는 공지와 짝이 맞는 모델을 찾지 못했어요.' |
+| 적은 번호를 읽을 수 없음 | '적은 값으로는 판단할 수 없어요' |
+| 라벨 사진에서 번호를 못 찾음 | '번호를 찾지 못했어요. 라벨만 크게 나오게 다시 찍거나 아래 칸에 직접 적어 주세요.' |
+
+받은 답은 6시간 동안 다시 쓰고, 그 뒤에는 `ETag`로 바뀌었는지만 묻습니다. 지난 주 답은 바뀌지 않으므로 한 달 동안 다시 씁니다. 지난 주 답에는 분당 요청 몫의 절반까지만 씁니다. 한도와 저장은 `src/genrank.js`, 시험은 `test/server.test.js`에 있습니다.
+
+## 화면마다 주소
+
+질문 10개, 모델 10개, 물건 종류 5개, 브랜드 10개마다 주소, 제목, 설명, 미리보기 그림이 있고 본문은 첫 HTML에 있습니다. 전체 목록은 [sitemap.xml](https://preview-uiyj--nuga-geurae.amplify.app/sitemap.xml)입니다.
+
+- 질문: https://preview-uiyj--nuga-geurae.amplify.app/q/lightweight-strollers-travel-ko
+- 모델: https://preview-uiyj--nuga-geurae.amplify.app/m/stokke-yoyo3
+- 물건 종류: https://preview-uiyj--nuga-geurae.amplify.app/k/strollers
+- 브랜드: https://preview-uiyj--nuga-geurae.amplify.app/b/stokke
+
+주소는 `src/server.js`, 화면은 `src/views.js`, 브랜드와 종류 묶음은 `src/shelves.js`, 라벨 읽기는 `public/label.js`와 `public/label-reader.js`, 내 물건은 `public/mine.js`에 있습니다.
+
+## 설정과 배포
+
+| 환경 변수 | 뜻 |
+|---|---|
+| `GENRANK_API_KEY` | GenRank 공개 API 키. 서버에서만 읽습니다 |
+| `PORT`, `HOST` | 기본 3000, 0.0.0.0 |
+| `SITE_URL` | 검색 엔진에 알릴 주소 (선택) |
+
+`npm run build`는 자주 여는 질문의 이번 주와 지난 세 주 답을 미리 받아 `.snapshot/`에 둡니다. API 한도를 지키느라 2분쯤 걸립니다. 키가 없으면 건너뜁니다.
+
+공개 주소는 AWS Amplify Gen 3에 올린 것입니다. 설정은 `amplify.jsonc`에 있고, API 키는 Amplify의 비밀 값으로만 넣습니다. 올릴 때마다 위의 `build`가 먼저 돌아 답을 함께 묶습니다.
 
 ## 어떻게 맞춰 보나
 
