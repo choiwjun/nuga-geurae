@@ -116,7 +116,7 @@ GENRANK_API_KEY=내_키 npm run verify:live
 
 | 파일 | 내용 | 확인한 날 |
 |---|---|---|
-| `data/recalls.csv` | [제품안전정보센터](https://www.safetykorea.kr/recall/recallBoard) 국내 리콜 공지 212건 (유모차, 카시트, 보조배터리, 아기침대, 전기·온수매트, 전동킥보드·전기자전거) | 2026-12-26 |
+| `data/recalls.csv` | [제품안전정보센터](https://www.safetykorea.kr/recall/recallBoard) 국내 리콜 공지 212건 (유모차, 카시트, 보조배터리, 아기침대, 전기·온수매트, 전동킥보드·전기자전거) | 2026-12-31 |
 | `data/disclosures.csv` | AI가 인용한 글 321개의 수수료·협찬 안내 문장을 찾은 결과. 열린 글 297개, 못 연 글 24개 | 파일에 적음 |
 | `data/pairs.json` | AI가 말한 모델과 공지의 짝 10개와 공지에 적힌 문의처. 공지 원문과 하나씩 대조해 고정 | 공지 번호를 파일에 적음 |
 
@@ -125,7 +125,7 @@ GENRANK_API_KEY=내_키 npm run verify:live
 - **리콜 공지:** 제품안전정보센터의 공개 화면만 읽었습니다. 공표일은 [공지 목록](https://www.safetykorea.kr/recall/recallBoard)에서, 모델·업체·결함·할 일은 공지마다 있는 상세 화면에서 옮겼고, 줄마다 그 화면 주소를 적었습니다. 전화번호가 든 한 건은 번호를 빼고 '(전화는 공지 참고)'로 적었습니다. 이 사이트의 robots.txt는 모든 수집을 허용합니다(2026-12-23 확인).
 - **인용한 글의 수수료 안내:** GenRank API가 준 인용 주소를 열어 '수수료를 제공받습니다' 같은 안내 문장이 있는지만 봤습니다. 그림 속 글자는 읽지 않았습니다. 네이버 블로그는 본문이 있는 모바일 주소를 읽었습니다. 저장한 것은 주소, 찾음/못 찾음, 안내 문장 한 줄, 날짜뿐입니다. 글 본문은 저장하지 않습니다.
 - **막은 곳은 열지 않습니다:** 글을 열기 전에 그 사이트의 robots.txt를 읽습니다. 막은 주소는 열지 않고, 열었는데 거절하거나 끊는 곳은 돌아가려 하지 않습니다. AI가 GenRank 화면을 인용한 때도 그 화면은 열지 않습니다. 321개 주소(사이트 150곳) 중 막혔거나 본문이 오지 않은 글이 24개이고, 까닭을 파일의 `quote` 칸에 적었습니다. 화면에는 '열어 보지 못한 글'로 따로 셉니다.
-- **다시 확인하기:** `npm run check:data`가 robots.txt를 먼저 읽은 뒤 두 파일을 원문과 다시 견줍니다. 한 사이트에는 한 번에 요청을 두 개까지만 보냅니다. 연결이 끊기면 한 번만 더 엽니다. 2026-12-26에 돌렸을 때 리콜 공지 212건의 내용과 공표일, 문의처 9곳이 모두 원문과 같았습니다. 글은 2026-12-27에 다시 열었습니다. 전에 못 찾은 안내 문장을 1개에서 찾아 파일을 고쳤고, 1개는 그날 접속을 거절해 12-19에 읽은 문장을 그대로 두었습니다. 나머지 열린 글 295개는 파일과 같았습니다. 일부만 볼 때는 `npm run check:data -- contacts`처럼 적습니다(`recalls`, `disclosures`, `dates`, `contacts`).
+- **다시 확인하기:** `npm run check:data`가 robots.txt를 먼저 읽은 뒤 두 파일을 원문과 다시 견줍니다. 한 사이트에는 한 번에 요청을 두 개까지만 보냅니다. 연결이 끊기면 한 번만 더 엽니다. 2026-12-31에 돌렸을 때 리콜 공지 212건의 내용과 공표일, 문의처 9곳이 모두 원문과 같았습니다. 같은 날 글도 다시 열었습니다. 2개에는 전에 없던 수수료 안내 문장이 있었고 1개는 안내 문장이 바뀌어, 세 줄을 고쳤습니다. 2개는 그날 열리지 않아 전에 읽은 값을 그대로 두었습니다. 나머지 열린 글 292개는 파일과 같았습니다. 일부만 볼 때는 `npm run check:data -- contacts`처럼 적습니다(`recalls`, `disclosures`, `dates`, `contacts`).
 
 GenRank 응답은 저장소에 넣지 않았습니다. 테스트는 직접 지어낸 답으로 돕니다.
 
@@ -153,7 +153,7 @@ GenRank 응답은 저장소에 넣지 않았습니다. 테스트는 직접 지�
 
 ## 만든 도구
 
-기획, 코드, 문장, 공지 대조에 Claude(Claude Code, OpenBot)를 썼습니다. 서버는 외부 라이브러리 없이 돕니다. 라벨 사진 읽기에만 [onnxruntime-web](https://www.npmjs.com/package/onnxruntime-web) 1.31.1(MIT)과 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)의 PP-OCRv4 글자 모델(Apache-2.0)을 쓰고, 이 주소에서 함께 내보냅니다([출처와 허가 조건](public/label/NOTICE.txt)). 공유 미리보기 그림(`public/og/`)은 [Pretendard](https://github.com/orioncactus/pretendard)(OFL) 글꼴로 직접 그렸습니다. 견본 라벨 그림도 직접 그렸습니다. 받아 온 사진이나 그림은 없습니다.
+기획, 코드, 문장, 공지 대조, 시연 영상 편집에 Claude(Claude Code, OpenBot)를 썼습니다. 서버는 외부 라이브러리 없이 돕니다. 라벨 사진 읽기에만 [onnxruntime-web](https://www.npmjs.com/package/onnxruntime-web) 1.31.1(MIT)과 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)의 PP-OCRv4 글자 모델(Apache-2.0)을 쓰고, 이 주소에서 함께 내보냅니다([출처와 허가 조건](public/label/NOTICE.txt)). 공유 미리보기 그림(`public/og/`)은 [Pretendard](https://github.com/orioncactus/pretendard)(OFL) 글꼴로 직접 그렸습니다. 견본 라벨 그림도 직접 그렸습니다. 받아 온 사진이나 그림은 없습니다.
 
 ## 라이선스
 
