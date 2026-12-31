@@ -32,6 +32,8 @@ AI 답에 나온 모델 이름과 공지를 하나씩 대조해 고정했습니�
 | `code` | 인증번호나 모델 번호 | 앤커 맥고, A1642 |
 | `bought-by` | 산 날짜 | 부가부 드래곤플라이, 2023년 6월 13일 이전 |
 
+번호로 가리지 않는 짝은 둘입니다. [알톤 니모 FD 공지](https://www.safetykorea.kr/recall/ajax/recallBoard?recallUid=10018924)는 적힌 네 모델을 모두 바꿔 준다고('전수 교환 조치') 해서, 모델 이름이 맞으면 대상이라고 답합니다(`whole`). [브라이텍스 듀얼픽스 공지](https://www.safetykorea.kr/recall/ajax/recallBoard?recallUid=10011555)에는 번호 범위가 없어서, 가릴 수 없다고 적고 물어볼 곳을 알려 줍니다.
+
 적은 값의 결과는 다섯입니다(`src/check.js`).
 
 | 결과 | 화면의 말 | 언제 |
@@ -55,6 +57,31 @@ AI 답에 나온 모델 이름과 공지를 하나씩 대조해 고정했습니�
 | [영국](https://www.gov.uk/product-safety-alerts-reports-recalls/product-recall-joolz-aer2-car-seat-adapter-set-2605-0189) | starts with serial number NL311- |
 | [아일랜드](https://www.ccpc.ie/consumer-advice/product-safety/product-safety-notifications/details/joolz-recalls-joolz-aer2-car-seat-adapter-set) | The serial number begins with NL311- |
 | [캐나다](https://recalls-rappels.canada.ca/en/alert-recall/joolz-aer2-car-seat-adapter-set-recalled-due-fall-hazard) | A product identifier starting with NL311 |
+
+## 브랜드 이름 (`data/brands.json`, 24곳)
+
+공지에는 'Joolz'처럼 영어로만 적힌 브랜드가 있습니다. '줄즈'로 찾아도 나오게 브랜드마다 한글과 영어 이름을 한 표에 적고, 이름으로 찾기와 저장한 물건에 알리기, '답에 나온 브랜드의 다른 모델 공지'가 모두 이 표를 씁니다. 모델마다 다르게 적는 이름은 `data/pairs.json`의 `also`에 있습니다.
+
+- 브랜드는 공지의 브랜드 칸과 업체 칸에서 찾습니다. 브랜드 칸이 비어 있을 때만 모델 칸과 품목 칸도 봅니다.
+- '듀얼픽스 전용 쿨시트'처럼 다른 회사가 만든 부속품은 그 브랜드의 공지로 보지 않습니다.
+- 영어 이름은 다른 낱말 속에 든 것(combination 속의 Combi)을 세지 않습니다.
+
+## 물건을 부르는 이름 (`src/recalls.js`의 `CALLED`)
+
+공지는 카시트를 '자동차용 어린이 보호장치'라고 적습니다. 사람들이 쓰는 말로 찾아도 나오게 같은 물건의 여러 이름을 한 표에 적었습니다. 유모차와 유아차, 보조배터리와 파워뱅크, 전기매트와 전기장판 같은 이름입니다.
+
+- 적은 말이 든 공지가 없고 물건 종류를 알 수 있으면 그 종류의 공지를 모두 보여 줍니다. 바꿔 찾았다는 말을 화면에 적고, 이때 저장한 물건에는 그 종류의 새 공지를 모두 알립니다.
+- 물건 이름 뒤에 글자가 이어지면 다른 말로 봅니다. '유아 차량용 카시트'는 유아차가 아니라 카시트입니다.
+- 저장할 때 놓쳤던 옛 공지를 나중에 찾으면 '새 리콜 공지'라고 하지 않고 '더 찾은 리콜 공지'라고 적습니다.
+
+## 항공사 공지 (2건)
+
+리콜 대상 보조배터리는 비행기에 못 싣는다는 안내는 항공사가 직접 낸 공지에서 읽은 것만 적었습니다. 2026-12-31에 읽었고, 두 글 모두 2026년 10월 2일에 올라왔습니다. 다른 항공사의 규정은 확인하지 않아 화면에 '타기 전에 확인하세요'라고 적었습니다.
+
+| 항공사 | 적힌 글 |
+|---|---|
+| [제주항공](https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000773) | 제조사 또는 관계기관에서 화재 위험 등의 사유로 리콜 조치된 보조배터리는 기내 반입 및 위탁수하물 운송이 불가합니다. |
+| [에어서울](https://flyairseoul.com/CW/ko/noticeContent.do?seq=11159&pageNo=1) | 리콜 대상 보조배터리의 기내 반입 운송을 전면 금지합니다. / 현장에서 해당 배터리가 확인될 경우, 수거 및 폐기 조치될 수 있으니 |
 
 ## 인용한 글의 수수료 안내 (`data/disclosures.csv`, 321개)
 
