@@ -4,7 +4,7 @@
 
 | 주소 | 응답 | 제목 | 설명 | 글자 수 |
 |---|---|---|---|---|
-| [/](https://preview-uiyj--nuga-geurae.amplify.app/) | 200 | 중고 유모차 리콜 대상, 사기 전에 확인 | 사기 전에는 파는 사람이, 받는 날에는 내가 라벨을 비춰요. 번호 반쪽 둘이 이어지는지, 유모차·카시트·보조배터리·전동킥보드가 정부 리콜 대상인지 견줘요. | 6,835 |
+| [/](https://preview-uiyj--nuga-geurae.amplify.app/) | 200 | 중고 유모차 리콜 대상, 사기 전에 확인 | 사기 전에는 파는 사람이, 받는 날에는 내가 라벨을 비춰요. 번호 반쪽 둘이 이어지는지, 유모차·카시트·보조배터리·전동킥보드가 정부 리콜 대상인지 견줘요. | 5,252 |
 | [/q/baby-strollers-best-strollers](https://preview-uiyj--nuga-geurae.amplify.app/q/baby-strollers-best-strollers) | 200 | 절충형 유모차 인기 있는 브랜드 추천해 줘: AI 답과 리콜 공지 | AI 6곳의 답에 나온 부가부 드래곤플라이, 다이치 앨리에 리콜 공지가 있어요. 내 물건이 대상인지 확인하세요. | 4,588 |
 | [/q/lightweight-strollers-travel-ko](https://preview-uiyj--nuga-geurae.amplify.app/q/lightweight-strollers-travel-ko) | 200 | 여행용으로 좋은 경량 유모차는? AI 답과 리콜 공지 | AI 6곳의 답에 나온 스토케 요요3, 줄즈 에어2에 리콜 공지가 있어요. 내 물건이 대상인지 확인하세요. | 5,421 |
 | [/q/power-banks-ko](https://preview-uiyj--nuga-geurae.amplify.app/q/power-banks-ko) | 200 | 가장 좋은 보조배터리는? AI 답과 리콜 공지 | AI 6곳의 답에 나온 앤커 맥고에 리콜 공지가 있어요. 내 물건이 대상인지 확인하세요. | 4,446 |
@@ -42,7 +42,7 @@
 | [/b/alton](https://preview-uiyj--nuga-geurae.amplify.app/b/alton) | 200 | 알톤 리콜 공지와 AI 답에 나온 주 | 알톤 니모 FD 리콜 공지가 나온 뒤 AI 답에 몇 주나 나왔는지, 그 답의 근거 글은 누가 썼는지, 알톤 이름이 적힌 공지는 무엇인지 모았어요. | 621 |
 | [/ask](https://preview-uiyj--nuga-geurae.amplify.app/ask) | 200 | 중고 살 때 파는 사람에게 라벨 부탁하기 | 사기 전에 파는 사람이 라벨을 비추면 리콜 대상인지 나오고, 받는 날 나머지 반쪽을 맞춰요. | 301 |
 | [/label](https://preview-uiyj--nuga-geurae.amplify.app/label) | 200 | 라벨 사진에서 번호 읽고 리콜 대상 확인 | 유모차, 카시트, 보조배터리, 전동킥보드 라벨을 찍으면 사진에서 번호를 읽어 리콜 공지의 대상인지 견줘요. 사진은 기기 밖으로 나가지 않아요. | 461 |
-| [/about](https://preview-uiyj--nuga-geurae.amplify.app/about) | 200 | 방법과 자료 | AI 답과 리콜 공지를 어떻게 맞춰 보는지, 자료를 어디서 언제 가져왔는지 적었어요. | 1,934 |
+| [/about](https://preview-uiyj--nuga-geurae.amplify.app/about) | 200 | 방법과 자료 | AI 답과 리콜 공지를 어떻게 맞춰 보는지, 자료를 어디서 언제 가져왔는지 적었어요. | 3,711 |
 | [/read](https://preview-uiyj--nuga-geurae.amplify.app/read) | 200 | AI 답 붙여 넣고 리콜 공지 찾기 | ChatGPT, Gemini, 클로드에게 받은 추천 답을 붙여 넣으면 그 모델에 정부 리콜 공지가 있는지 찾아 드려요. | 297 |
 
 다시 확인하기: `npm run check:addresses -- https://preview-uiyj--nuga-geurae.amplify.app`
