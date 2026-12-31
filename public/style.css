@@ -119,6 +119,7 @@ a[href^="tel:"] { white-space: nowrap; }
 .empty, .note { padding: 14px 16px; background: var(--quiet); border-radius: 8px; }
 .note { font-size: 15px; margin-top: 16px; }
 main > .note:first-child { margin: 0 0 20px; }
+.empty + p { margin-top: 16px; }
 footer { padding-bottom: 48px; font-size: 14px; color: var(--soft); }
 footer p:first-child { padding-top: 20px; border-top: 1px solid var(--line); }
 .skip { position: absolute; left: -999px; }
