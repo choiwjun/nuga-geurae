@@ -47,11 +47,14 @@ function picture(piece) {
   return canvas;
 }
 
+/** 고르는 칸을 대신 고른다. 사람이 고른 것과 똑같이 알려서 확인표도 같이 바뀐다. */
+const choose = (id) => { pick.value = id; pick.dispatchEvent(new Event('input')); };
+
 function use(value) {
   field.value = value;
   field.dispatchEvent(new Event('input'));
   const like = pick.value ? null : guess(value);
-  if (like) pick.value = like.value;
+  if (like) choose(like.value);
   for (const b of found.querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === value);
   say(`${value}를 아래 칸에 적었어요. 사진과 한 글자씩 견줘 보세요.${like ? ` ${like.text.split(':')[0]} 번호 모양이라 그 물건으로 골라 두었어요. 다르면 바꾸세요.` : ''}`);
   field.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -128,7 +131,7 @@ async function read(blob) {
 file.addEventListener('change', () => { if (file.files[0]) read(file.files[0]); file.value = ''; });
 if (sample) sample.hidden = false;
 sample?.addEventListener('click', async () => {
-  if (pick.options) pick.value = sample.dataset.model;
+  if (pick.options) choose(sample.dataset.model);
   document.getElementById('sample-label').hidden = false;
   box.scrollIntoView({ block: 'center' });
   try { read(await (await fetch(sample.dataset.src)).blob()); } catch { drop('견본을 받지 못했어요.'); }

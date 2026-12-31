@@ -1,4 +1,4 @@
-// 화면은 이 파일 없이도 다 된다. 복사와 보내기 단추, '찾는 중' 표시, 적는 대로 채워지는 번호 반쪽만 여기서 켠다.
+// 화면은 이 파일 없이도 다 된다. 복사와 보내기 단추, '찾는 중' 표시, 고르고 적는 대로 바뀌는 확인표만 여기서 켠다.
 for (const form of document.forms) {
   const button = form.querySelector('button:not([type=button])');
   const before = button.textContent;
@@ -38,8 +38,19 @@ for (const field of document.querySelectorAll('[data-fills]')) {
   });
 }
 
+// 물건을 고르면 표의 첫 줄도 그 물건을 말한 AI 답으로 바뀐다. 수는 서버가 GenRank API의 답에서 세어 칸마다 적어 둔 것이다
+const strip = document.querySelector('.hero .ai'), pick = document.getElementById('m');
+if (strip && pick) {
+  const [name, link, said, warned] = ['.of', 'a', '.said', '.warned'].map((c) => strip.querySelector(c));
+  const all = { of: name.textContent, said: said.textContent, warned: warned.textContent, at: link.href };
+  pick.addEventListener('input', () => {
+    const [option] = pick.selectedOptions, now = option.value ? option.dataset : all;
+    [name.textContent, said.textContent, warned.textContent, link.href] = [now.of, now.said, now.warned, now.at];
+    warned.closest('div').hidden = now.said === '0';
+  });
+}
+
 // 첫 화면에서 물건을 골라 두었으면 그 물건의 부탁 글로 바로 간다
 document.querySelector('[data-ask]')?.addEventListener('click', (event) => {
-  const picked = document.getElementById('m')?.value;
-  if (picked) event.currentTarget.href = `/ask?m=${encodeURIComponent(picked)}`;
+  event.currentTarget.href = pick?.value ? `/ask?m=${encodeURIComponent(pick.value)}` : '/ask';
 });

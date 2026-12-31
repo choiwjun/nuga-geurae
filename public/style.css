@@ -1,14 +1,14 @@
 /* 배치: 폭 320부터 한 칸, 900부터 두 칸이다. 첫 화면은 휴대폰에서 제목 다음에 확인표, 넓은 화면에서 왼쪽 글과 오른쪽 540px 확인표.
-   크기: 본문 17px에 줄 간격 1.65, 제목 26~44px, 양옆 여백 20px, 사진 단추 56px, 번호 칸과 단추 52px.
-   좁아지는 곳: 389(글과 여백), 359(머리글), 339(표의 숫자). 넓어지는 곳: 560(이름과 값을 나란히), 640(목록에 칸 하나 더), 900(두 칸) */
+   크기: 본문 17px에 줄 간격 1.65, 제목 26~44px, 양옆 여백 20px, 사진 단추 56px(폭 339까지 52px), 번호 칸과 단추 52px.
+   좁아지는 곳: 389(글과 여백), 359(머리글), 339(첫 화면의 글과 여백, 표의 숫자). 넓어지는 곳: 560(이름과 값을 나란히), 640(목록에 칸 하나 더), 900(두 칸) */
 /* 제목과 단추는 Nuga Sans, 라벨 번호는 Nuga Mono. 번호는 한 글자만 틀려도 결과가 바뀌어, 0과 O, 1과 I가 또렷이 갈리는 글꼴을 쓴다 */
 @font-face { font-family: "Nuga Sans"; src: url("/fonts/nuga-sans-bold.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
 @font-face { font-family: "Nuga Mono"; src: url("/fonts/nuga-mono-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 /* 색은 넷: 글자 먹색, 바탕 흰색, 확인표 노랑, 그리고 리콜을 뜻할 때만 빨강.
    잘못 적은 값이나 초점 테두리까지 빨강이면 '대상'으로 잘못 읽을 수 있어 먹색으로 둔다 */
-:root { --sans: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; --head: "Nuga Sans", var(--sans); --mono: "Nuga Mono", ui-monospace, Menlo, Consolas, monospace; --tag: #ffd21f; }
+:root { --sans: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; --head: "Nuga Sans", var(--sans); --mono: "Nuga Mono", ui-monospace, Menlo, Consolas, monospace; --tag: #ffd21f; --strip: #1b1b19; }
 :root { --ink: #1b1b19; --soft: #5d5c57; --line: #dedcd5; --bg: #fff; --field: #fff; --mark: #b3261e; --quiet: #f5f4f0; color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { :root { --ink: #eeece6; --soft: #aaa79e; --line: #3b3a36; --bg: #171715; --field: #21211e; --mark: #ff8a7d; --quiet: #22221f; } }
+@media (prefers-color-scheme: dark) { :root { --ink: #eeece6; --soft: #aaa79e; --line: #3b3a36; --bg: #171715; --field: #21211e; --mark: #ff8a7d; --quiet: #22221f; --strip: #33322d; } }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 var(--sans); word-break: keep-all; overflow-wrap: anywhere; }
@@ -107,7 +107,10 @@ thead th, tfoot th, tfoot td { font-weight: 400; color: var(--soft); }
 /* 내 번호의 결과. 번호를 다 읽었으니 가르지 않은 표 한 장으로 보여 준다 */
 .verdict { margin-top: 18px; padding: 14px 18px 18px; background: var(--quiet); border-radius: 10px; scroll-margin-top: 130px; }
 .verdict.bad, .verdict.ok { background: var(--tag); }
-.verdict .got { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0; }
+.verdict > .ai { margin: -14px -18px 14px; padding: 10px 18px; }
+.verdict .got { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.verdict h2 { margin: 0; font-size: 22px; }
+.verdict .fine { margin: 0; }
 .verdict .num { margin: 0 0 12px; }
 .verdict .head { margin: 0 0 4px; font: 700 20px/1.4 var(--head); letter-spacing: -0.02em; }
 .verdict + form { margin-top: 12px; }
@@ -160,17 +163,30 @@ details[open] > .item .name::after { content: "-"; }
 /* 확인표: 번호 하나를 가로로 가른 노란 표. 위 반쪽은 사기 전, 아래 반쪽은 받는 날. 어두운 화면에서도 종이 색 그대로다 */
 .ticket, .verdict.bad, .verdict.ok { --ink: #1b1b19; --soft: #4a4530; --line: #1b1b19; --bg: #fff; --field: #fff; --mark: #941a13; --quiet: #fff0a3; color: var(--ink); color-scheme: light; }
 .ticket { container-type: inline-size; margin: 18px 0 14px; }
+/* 표의 첫 줄, AI가 그래. 종이에 적힌 말이 아니라 화면에서 온 말이라 먹색 띠에 적는다 */
+.ai { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 10px 16px; color: #fff; background: var(--strip); border-radius: 10px 10px 0 0; }
+.ai p { margin: 0; font-size: 14px; line-height: 1.45; color: #cfccc2; }
+.ai dl { flex: 0 0 100%; margin: 2px 0 0; }
+.ai dl div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 1.45; }
+.ai dl [hidden] { display: none; }
+.ai dd { margin: 0; white-space: nowrap; }
+.ai dd b { font: 700 20px/1 var(--mono); }
+.ai .warned { font-size: 26px; color: var(--tag); }
+.ai + .stub.up { margin-top: -1px; border-radius: 0; }
 .stub { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; margin: 0; padding: 0 16px; background: var(--tag); -webkit-mask-repeat: round no-repeat; mask-repeat: round no-repeat; -webkit-mask-size: 14px 100%; mask-size: 14px 100%; }
-.stub.up { padding-top: 14px; border-radius: 10px 10px 0 0; -webkit-mask-image: radial-gradient(circle at 50% 100%, #0000 3px, #000 3.6px); mask-image: radial-gradient(circle at 50% 100%, #0000 3px, #000 3.6px); }
-.stub.down { padding-bottom: 16px; border-radius: 0 0 10px 10px; -webkit-mask-image: radial-gradient(circle at 50% 0, #0000 3px, #000 3.6px); mask-image: radial-gradient(circle at 50% 0, #0000 3px, #000 3.6px); }
+.stub.up { padding-top: 14px; border-radius: 10px 10px 0 0; -webkit-mask-image: radial-gradient(circle at 50% calc(100% - .5px), #0000 3px, #000 3.6px); mask-image: radial-gradient(circle at 50% calc(100% - .5px), #0000 3px, #000 3.6px); }
+/* 띠와 두 장을 1px씩 겹친다. 배율이 딱 떨어지지 않는 휴대폰에서도 사이로 바탕이 비치지 않는다 */
+.stub.down { margin-top: -1px; padding-block: 1px 16px; border-radius: 0 0 10px 10px; -webkit-mask-image: radial-gradient(circle at 50% .5px, #0000 3px, #000 3.6px); mask-image: radial-gradient(circle at 50% .5px, #0000 3px, #000 3.6px); }
 .words { grid-column: 1; }
 .up .words { align-self: end; padding-bottom: 12px; }
 .down .words { grid-row: 1; padding-top: 12px; }
-.stub h2 { margin: 0; font-size: 18px; line-height: 1.35; }
-.hero .stub h2 { font-size: 24px; }
+.ai h2, .stub h2 { margin: 0; font-size: 22px; line-height: 1.35; }
+.hero .ticket h2 { font-size: 24px; }
 .hero .stub p { font-size: 15px; line-height: 1.45; }
-.hero .up h2 { display: inline-block; }
-.hero .words .stamp { margin: 0 0 0 10px; padding: 1px 7px 2px; font-size: 15px; vertical-align: 3px; border-width: 2px; }
+/* 이름 옆에 결과나 견본 표시를 둔다. 첫 화면에서는 아래 숫자 위의 빈자리까지 한 줄로 쓴다 */
+.whose { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 4px; }
+.hero .whose { flex-wrap: nowrap; width: max-content; margin: 0; }
+.hero .stamp { padding: 1px 7px 2px; font-size: 15px; border-width: 2px; }
 .blank .stamp { display: none; }
 .stub p { margin: 0; }
 .stub p a { display: inline-flex; align-items: center; min-height: 44px; margin: -6px 0; font-size: 16px; font-weight: 600; }
@@ -183,8 +199,8 @@ details[open] > .item .name::after { content: "-"; }
 .half > span { display: block; white-space: pre; }
 .half.up { align-self: end; height: .406em; }
 .half.up > span { margin-top: -.12em; }
-.half.down { grid-row: 1; height: .4em; }
-.half.down > span { margin-top: -.526em; }
+.half.down { grid-row: 1; height: calc(.4em + 1px); margin-top: -1px; }
+.half.down > span { margin-top: calc(1px - .526em); }
 .stub.blank { background: #fff0a3; }
 .stub.blank .half { color: #ecd460; }
 .big .stub { display: block; }
@@ -194,11 +210,12 @@ details[open] > .item .name::after { content: "-"; }
 .big.p5 .half { --d: min(29cqi, 160px); }
 /* 표가 넓으면 글은 왼쪽, 숫자는 오른쪽에 둔다 */
 @container (min-width: 560px) {
-  .big .stub { display: grid; padding: 0 24px; }
+  .big .ai { padding: 14px 24px; }
+  .big .stub { display: grid; padding-inline: 24px; }
   .big .stub.up { padding-top: 20px; }
   .big .stub.down { padding-bottom: 22px; }
-  .big .half { margin: 0; }
-  .big.p3 .half { --d: 200px; }
+  .big .half { margin-inline: 0; }
+  .big.p3 .half { --d: min(168px, (100cqi - 312px) / 1.8); }
   .big.p4 .half { --d: 150px; }
   .big.p5 .half { --d: 120px; }
 }
@@ -207,7 +224,6 @@ details[open] > .item .name::after { content: "-"; }
 .differ .stub.up { transform: translateX(-9px); }
 .stamp { display: inline-block; padding: 3px 9px 4px; font: 700 17px/1.25 var(--head); white-space: nowrap; border: 2.5px solid; border-radius: 4px; transform: rotate(-3deg); }
 .stamp.bad { color: var(--mark); }
-.words .stamp { margin: 10px 0 8px; font-size: 20px; }
 .stub .wrong { margin: 8px 0 4px; line-height: 1.5; }
 #sample-label + .fine { margin-top: 14px; }
 @media (prefers-reduced-motion: no-preference) {
@@ -224,7 +240,22 @@ main:has(.hero) { padding-top: 10px; }
   .hero .ticket { margin-top: 12px; }
   .hero .half { --d: 24cqi; }
 }
-@media (max-width: 339px) { .hero .half { --d: 20cqi; } }
+/* 폭 320, 높이 568까지. 글과 여백만 줄이고 단추와 칸은 52px로 둔다 */
+@media (max-width: 339px) {
+  .top { min-height: 52px; }
+  main:has(.hero) { padding-top: 6px; }
+  .hero h1 { font-size: 25px; line-height: 1.22; }
+  .hero .lead { font-size: 15px; letter-spacing: -0.02em; }
+  .hero .ticket h2 { font-size: 20px; }
+  .hero .ai { padding-block: 8px; }
+  .hero .stub.up { padding-top: 10px; }
+  .hero .up .words { padding-bottom: 8px; }
+  .hero .down .words, .hero .form { padding-top: 8px; }
+  .hero .half { --d: 20cqi; }
+  .hero .shoot { height: 52px; }
+  .hero #scan { margin-bottom: 10px; }
+  .hero label:not(.shoot) { margin-bottom: 4px; line-height: 1.4; }
+}
 .hero .aside { margin-top: 4px; }
 .aside .second { margin-top: 8px; }
 .voice { margin-top: 52px; padding-top: 16px; border-top: 3px solid var(--ink); }
@@ -241,24 +272,17 @@ main:has(.hero) { padding-top: 10px; }
 .edge a:hover .num { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 .num { font: 700 clamp(22px, 7.2vw, 32px)/1.2 var(--mono); }
 .edge .num b, .num mark { padding: 0 .06em; color: #1b1b19; background: var(--tag); }
-/* 네 목소리와 보낼 글 */
 .send { display: flex; flex-wrap: wrap; gap: 8px; }
 .send button { flex: 1 1 140px; height: 52px; }
 .pick { display: flex; gap: 8px; }
 .pick a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; font: 600 17px/1 var(--head); text-decoration: none; border: 1.5px solid var(--ink); border-radius: 8px; }
 .pick a[aria-current] { color: var(--bg); background: var(--ink); }
-.voices { margin: 8px 0 16px; }
-.voices div { padding: 14px 0; border-top: 1px solid var(--line); }
-.voices dt { font: 700 19px/1.4 var(--head); letter-spacing: -0.02em; }
-.voices dd { margin: 0; }
-.voices .last { margin-top: 0; padding: 14px 16px; color: #1b1b19; background: var(--tag); border: 0; border-radius: 0 0 10px 10px; }
-.voices .last .fine { color: #4a4530; }
-@media (min-width: 560px) { .voices div { display: grid; grid-template-columns: 170px 1fr; } }
 @media (min-width: 900px) {
-  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 540px; grid-template-rows: auto 1fr; gap: 0 64px; padding-top: 20px; }
+  /* 태블릿 폭에서도 제목이 두 줄에 들어가게 표와 글자를 함께 줄인다 */
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) min(540px, 52vw); grid-template-rows: auto 1fr; gap: 0 min(64px, 5vw); padding-top: 20px; }
   .hero .ticket { grid-column: 2; grid-row: 1 / 3; margin-top: 0; }
-  .hero h1 { font-size: 44px; }
-  .hero .lead { font-size: 20px; }
+  .hero h1 { font-size: min(44px, 4.2vw); }
+  .hero .lead { font-size: min(20px, 2vw); }
   .hero .aside { margin-top: 24px; }
   .voice { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 64px; margin-top: 72px; padding-top: 24px; }
   .who { font-size: 34px; }
