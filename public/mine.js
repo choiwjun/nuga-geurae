@@ -45,6 +45,12 @@ export function headline(items, now) {
   return `${item.name}, ${recent ? `새 리콜 공지 ${recent}건` : c.fresh.length ? `더 찾은 리콜 공지 ${c.fresh.length}건` : '새 주 AI 답에 또 나왔어요'}`;
 }
 
+/** 저장한 것이 있는 사람의 첫 화면 맨 위 한 줄. 받는 동안에도 같은 자리에 있어 화면이 나중에 밀리지 않는다. now는 받는 중이면 undefined, 못 받았으면 null */
+export function topLine(items, now) {
+  const news = now && headline(items, now);
+  return news ? ['내 물건', news] : [`내 물건 ${items.length}개`, now ? '새 소식은 없어요' : now === null ? '새 소식을 못 받았어요' : '새 소식을 보고 있어요'];
+}
+
 const KEY = 'nuga-mine';
 const MAX = 20;
 function load() {
@@ -89,28 +95,31 @@ function row(item, now, redraw) {
   return el('li', { class: 'model' }, el('a', { class: 'name', href }, item.name), ...lines, go);
 }
 
+let latest; // 이 화면에서 받은 /now.json. 받는 중이면 undefined, 못 받았으면 null
+
 async function showMine(box) {
-  const list = load();
-  if (!list.length) { box.hidden = true; return; }
-  let now;
-  try {
-    const res = await fetch('/now.json');
-    if (!res.ok) throw new Error();
-    now = await res.json();
-  } catch {
-    now = null;
-  }
   const top = document.getElementById('news');
   const redraw = () => {
-    const items = load(), news = now && headline(items, now);
-    box.hidden = !items.length;
-    top.hidden = !news;
-    top.replaceChildren(...(news ? [el('a', { href: '#mine' }, el('b', {}, '내 물건'), ` ${news}`)] : []));
+    const now = latest, items = load(), [whose, said] = topLine(items, now);
+    top.hidden = !items.length;
+    top.classList.toggle('quiet', !now || !headline(items, now));
+    top.replaceChildren(el('a', { href: '#mine' }, el('b', {}, whose), ` ${said}`));
+    box.hidden = !items.length || now === undefined;
+    if (box.hidden) return;
     const ul = el('ul', { class: 'models' });
     if (now) ul.append(...items.map((x) => row(x, now, redraw)));
     else ul.append(...items.map((x) => el('li', { class: 'model' }, el('a', { class: 'name', href: x.id ? `/m/${x.id}` : `/find?q=${encodeURIComponent(x.name)}` }, x.name), el('p', { class: 'fine' }, '새 소식을 지금 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'))));
     box.replaceChildren(el('h2', {}, `내 물건 ${items.length}개`), ul, el('p', { class: 'fine' }, '이 브라우저에만 저장돼요.'));
   };
+  redraw();
+  if (top.hidden || latest) return; // 저장한 것이 없거나 이미 받았으면 받지 않는다
+  try {
+    const res = await fetch('/now.json');
+    if (!res.ok) throw new Error();
+    latest = await res.json();
+  } catch {
+    latest = null;
+  }
   redraw();
 }
 
@@ -121,7 +130,7 @@ function saveButton(button) {
   const label = () => { button.textContent = saved() ? '내 물건에서 빼기' : '내 물건으로 저장'; };
   // 저장해 둔 물건의 번호를 다시 확인하면 그 결과로 바꿔 둔다
   if (result && saved()) store(load().map((x) => (same(x, item) ? { ...x, result } : x)));
-  button.hidden = false;
+  button.disabled = false;
   label();
   button.addEventListener('click', () => {
     const ok = store(saved() ? load().filter((x) => !same(x, item)) : [item, ...load()]);

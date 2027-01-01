@@ -7,8 +7,7 @@ for (const form of document.forms) {
 }
 
 for (const button of document.querySelectorAll('[data-copy]')) {
-  if (!navigator.clipboard) break;
-  button.hidden = false;
+  button.hidden = button.disabled = !navigator.clipboard;
   button.addEventListener('click', async () => {
     const before = button.textContent;
     try {
@@ -20,8 +19,7 @@ for (const button of document.querySelectorAll('[data-copy]')) {
 }
 
 for (const button of document.querySelectorAll('[data-share]')) {
-  if (!navigator.share) break;
-  button.hidden = false;
+  button.hidden = button.disabled = !navigator.share;
   button.addEventListener('click', () => navigator.share({ text: document.getElementById(button.dataset.share).textContent.trim() }).catch(() => {}));
 }
 

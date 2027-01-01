@@ -11,7 +11,7 @@
 @media (prefers-color-scheme: dark) { :root { --ink: #eeece6; --soft: #aaa79e; --line: #3b3a36; --bg: #171715; --field: #21211e; --mark: #ff8a7d; --quiet: #22221f; --strip: #33322d; } }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 var(--sans); word-break: keep-all; overflow-wrap: anywhere; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 var(--sans); word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
 .top, main, footer { max-width: 680px; margin: 0 auto; padding: 0 20px; }
 .top { display: flex; align-items: center; gap: 14px; min-height: 60px; font-size: 15px; }
 .top a { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); text-decoration: none; }
@@ -21,8 +21,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 var(
 @media (max-width: 359px) { .top .more { display: none; } }
 main { padding-top: 20px; padding-bottom: 48px; }
 h1 { margin: 0 0 12px; font: 700 clamp(26px, 7.4vw, 40px)/1.26 var(--head); letter-spacing: -0.03em; text-wrap: balance; }
-h2 { margin: 0 0 8px; font: 700 22px/1.38 var(--head); letter-spacing: -0.02em; }
-h3 { margin: 24px 0 4px; font-size: 17px; }
+h2 { margin: 0 0 8px; font: 700 22px/1.38 var(--head); letter-spacing: -0.02em; text-wrap: balance; }
+h3 { margin: 24px 0 4px; font-size: 17px; text-wrap: balance; }
 h4 { margin: 20px 0 6px; font-size: 15px; }
 main > h2 { margin-top: 36px; }
 section { margin-top: 44px; }
@@ -34,7 +34,7 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
 .n { white-space: nowrap; }
 .line { display: block; }
-.lead { font-size: 18px; color: var(--soft); text-wrap: pretty; }
+.lead { font-size: 18px; color: var(--soft); }
 .fine { font-size: 15px; color: var(--soft); }
 .crumb { font-size: 15px; margin-bottom: 4px; }
 .search, .check { margin: 24px 0 0; }
@@ -52,9 +52,11 @@ option { color: #1b1b19; background: #fff; }
 /* 사진 단추. 첫 화면에서는 견본 단추와 나란히 반씩 쓴다 */
 .shoots { display: flex; gap: 8px; margin-bottom: 10px; }
 .shoots > .shoot, .shoots > .second { flex: 1 1 0; height: 56px; margin: 0; padding: 0 6px; }
-.shoot { display: flex; align-items: center; justify-content: center; font-size: 17px; color: var(--bg); background: var(--ink); border-radius: 8px; cursor: pointer; }
+.shoot { display: flex; align-items: center; justify-content: center; font: 600 17px/1 var(--head); letter-spacing: -0.01em; color: var(--bg); background: var(--ink); border-radius: 8px; cursor: pointer; }
 .shoot:has(+ :focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .shoot:has(+ :disabled) { opacity: .6; cursor: default; }
+/* 사진 읽기, 저장, 보내기와 복사는 스크립트가 한다. 꺼 둔 브라우저에는 누를 수 없는 단추를 보이지 않는다 */
+@media (scripting: none) { #scan, #sample, [data-save], p:has(+ [data-save]), [data-share], [data-copy] { display: none; } }
 #scan { margin-bottom: 18px; }
 #scan p:empty { display: none; }
 #scan h2 { margin-top: 20px; }
@@ -71,16 +73,19 @@ textarea { display: block; width: 100%; min-height: 200px; padding: 12px 14px; f
 .paste button { width: 100%; margin: 10px 0; }
 .or { margin: 24px 0 0; }
 .or a, .go a { display: inline-flex; align-items: center; min-height: 44px; }
+.go .do { min-height: 46px; }
 .go a { margin-right: 18px; }
-.fact { margin: 12px 0 16px; font-size: 22px; line-height: 1.45; letter-spacing: -0.01em; text-wrap: pretty; }
+.fact { margin: 12px 0 16px; font-size: 22px; line-height: 1.45; letter-spacing: -0.01em; }
 .fact b { font-family: var(--head); white-space: nowrap; }
 .counted { margin: 0 0 10px; border-bottom: 1px solid var(--line); }
 .counted li { padding: 12px 0; border-top: 1px solid var(--line); }
-.counted b { white-space: nowrap; }
 input::placeholder { color: var(--soft); opacity: 1; }
 button { height: 52px; padding: 0 18px; font: 600 17px/1 var(--head); letter-spacing: -0.01em; white-space: nowrap; color: var(--bg); background: var(--ink); border: 0; border-radius: 8px; cursor: pointer; }
+/* 단추를 잇달아 눌러도 화면이 확대되지 않고, 누르는 동안 살짝 눌린다 */
+button, .button, .do, .shoot, .pick a, summary { touch-action: manipulation; }
+:is(button, .button, .do, .shoot, .pick a):active { transform: translateY(1px); }
 button.second { height: 46px; background: none; color: var(--ink); border: 1.5px solid var(--ink); }
-.second:disabled { opacity: .6; cursor: default; }
+button:disabled { opacity: .6; cursor: default; }
 /* 누르면 전화가 걸리는 링크. 단추와 같은 모양이다 */
 .button { display: flex; align-items: center; justify-content: center; height: 52px; padding: 0 18px; font: 600 17px/1 var(--head); letter-spacing: -0.01em; text-decoration: none; color: var(--bg); background: var(--ink); border-radius: 8px; }
 .examples { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 8px; }
@@ -100,7 +105,7 @@ ul + .fine { margin-top: 12px; }
 .links li, .notices li, .sources li { padding: 11px 0; border-bottom: 1px solid var(--line); }
 .ais > li { padding-bottom: 6px; }
 details { margin-top: 12px; }
-.do { display: flex; align-items: center; width: fit-content; min-height: 46px; padding: 0 16px; font-weight: 600; text-decoration: none; border: 1.5px solid var(--ink); border-radius: 8px; }
+.do { display: flex; align-items: center; width: fit-content; min-height: 46px; padding: 0 16px; font: 600 17px/1.3 var(--head); letter-spacing: -0.01em; text-decoration: none; border: 1.5px solid var(--ink); border-radius: 8px; }
 details[open] > summary.do { margin-bottom: 12px; padding: 0; border-color: transparent; }
 button[aria-busy] { opacity: .6; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
@@ -152,8 +157,8 @@ button.plain { height: 44px; padding: 0; margin-right: 18px; font: 400 17px/1 va
 .mine .new { color: var(--mark); }
 .news { margin: 0 0 14px; font-size: 15px; line-height: 1.45; }
 .news a { display: block; padding: 11px 14px; border: 1px solid var(--ink); border-radius: 10px; text-decoration: none; }
+.news.quiet a { border-color: var(--line); }
 .save { margin-top: 10px; }
-p:has(+ [data-save][hidden]) { display: none; }
 /* 모델 목록은 상자 없이 줄로 나눈 표다. 수는 라벨 번호와 같은 글꼴로 세로로 맞추고, 누르면 근거가 펼쳐진다 */
 .cols, .item { display: flex; align-items: center; gap: 12px; }
 .cols { margin: 14px 0 0; padding: 0 0 6px; font-size: 14px; line-height: 1.3; color: var(--soft); border-bottom: 2px solid var(--ink); }
@@ -174,11 +179,13 @@ details[open] > .item .name::after { content: "–"; }
 .item:hover .name { text-decoration: underline; text-underline-offset: 4px; }
 .inside { padding: 0 0 18px; }
 .rows + .fine { margin-top: 12px; }
-.answers li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.answers > li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.by-week { margin-top: 2px; }
+.by-week li { display: flex; align-items: baseline; gap: 6px; color: var(--soft); }
 .from { margin-top: 4px; }
 /* AI가 한 말은 검은 칸에, 같은 모델의 리콜 공지는 바로 아래 칸에 */
 .face { overflow: hidden; margin: 10px 0 12px; border-radius: 10px; }
-.face > p { margin: 0; padding: 12px 16px; text-wrap: pretty; }
+.face > p { margin: 0; padding: 12px 16px; }
 .face > .quote { color: #fff; background: var(--strip); }
 .face > .notice { font-weight: 600; background: var(--quiet); }
 .face a { font-size: 15px; font-weight: 400; color: var(--soft); }
@@ -204,7 +211,7 @@ details[open] > .item .name::after { content: "–"; }
 /* 표의 첫 줄, AI가 그래. 종이에 적힌 말이 아니라 화면에서 온 말이라 먹색 띠에 적는다 */
 .ai, .gov { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 10px 16px; color: #fff; background: var(--strip); border-radius: 10px 10px 0 0; }
 .ai p, .gov p { margin: 0; font-size: 14px; line-height: 1.45; color: #cfccc2; }
-.ai .quote { flex: 0 0 100%; margin: 3px 0 2px; font-size: 15px; color: #fff; text-wrap: pretty; }
+.ai .quote { flex: 0 0 100%; margin: 3px 0 2px; font-size: 15px; color: #fff; }
 .ai .quote a { color: #cfccc2; white-space: nowrap; }
 .ai dl { flex: 0 0 100%; margin: 2px 0 0; }
 .ai dl div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 1.45; }
@@ -217,7 +224,7 @@ details[open] > .item .name::after { content: "–"; }
 .model .ai { margin-top: 10px; }
 .gov { margin-bottom: 12px; color: inherit; background: var(--quiet); border-radius: 0 0 10px 10px; }
 .gov p { color: var(--soft); }
-.gov .what { flex: 0 0 100%; margin: 3px 0 2px; font-size: 17px; font-weight: 600; line-height: 1.55; color: inherit; text-wrap: pretty; }
+.gov .what { flex: 0 0 100%; margin: 3px 0 2px; font-size: 17px; font-weight: 600; line-height: 1.55; color: inherit; }
 .ai h4, .gov h4 { margin: 0; font: 700 18px/1.4 var(--head); letter-spacing: -0.02em; }
 .stub { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; margin: 0; padding: 0 16px; background: var(--tag); -webkit-mask-repeat: round no-repeat; mask-repeat: round no-repeat; -webkit-mask-size: 14px 100%; mask-size: 14px 100%; }
 .stub.up { padding-top: 14px; border-radius: 10px 10px 0 0; -webkit-mask-image: radial-gradient(circle at 50% calc(100% - .5px), #0000 3px, #000 3.6px); mask-image: radial-gradient(circle at 50% calc(100% - .5px), #0000 3px, #000 3.6px); }
@@ -232,10 +239,11 @@ details[open] > .item .name::after { content: "–"; }
 /* 이름 옆에 결과나 견본 표시를 둔다. 첫 화면에서는 아래 숫자 위의 빈자리까지 한 줄로 쓴다 */
 .whose { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 4px; }
 .hero .whose { flex-wrap: nowrap; width: max-content; margin: 0; }
-.hero .stamp { padding: 1px 7px 2px; font-size: 15px; border-width: 2px; }
+.hero .whose .stamp { padding: 1px 7px 2px; font-size: 15px; border-width: 2px; }
 .blank .stamp { display: none; }
 /* 첫 화면에서 번호가 다 채워지면 아래 반쪽 숫자 밑의 빈자리에 도장이 찍힌다 */
-#mark { grid-column: 2; grid-row: 1; align-self: end; justify-self: end; }
+#mark { grid-column: 2; grid-row: 1; align-self: end; justify-self: end; margin-left: -60px; }
+#mark .stamp { padding: 2px 9px 3px; font-size: 20px; background: var(--tag); }
 .stub p { margin: 0; }
 .stub .line { display: inline-block; }
 .stub p a { display: inline-flex; align-items: center; min-height: 44px; margin: -6px 0; font-size: 16px; font-weight: 600; }
@@ -271,6 +279,7 @@ details[open] > .item .name::after { content: "–"; }
   .big .ai { padding: 14px 24px; }
   .big .stub { display: grid; padding-inline: 24px; }
   .big .stub.up { padding-top: 20px; }
+  .big .up .whose { flex-wrap: nowrap; width: max-content; }
   .big .stub.down { padding-bottom: 22px; }
   .big .half { margin-inline: 0; }
   .big.p3 .half { --d: min(168px, (100cqi - 312px) / 1.8); }
@@ -285,10 +294,16 @@ details[open] > .item .name::after { content: "–"; }
 .stub .wrong { margin: 8px 0 4px; line-height: 1.5; }
 #sample-label + .fine { margin-top: 14px; }
 @media (prefers-reduced-motion: no-preference) {
-  .joined.big .stub.down { animation: join .45s cubic-bezier(.2, .9, .3, 1) .15s backwards; }
+  :is(.joined.big, .hero .joined) .stub.down { animation: join .45s cubic-bezier(.2, .9, .3, 1) .15s backwards; }
   @keyframes join { from { transform: translateY(26px); } }
   #mark .stamp { animation: land .26s cubic-bezier(.2, .9, .3, 1.15); }
   @keyframes land { from { opacity: 0; transform: rotate(-3deg) scale(1.8); } }
+  /* 화면을 옮길 때 첫 화면의 확인표가 결과 화면의 표로 이어진다. 표 밖은 바로 바뀌고, 그동안 누른 단추도 듣는다 */
+  @view-transition { navigation: auto; }
+  :root { view-transition-name: none; }
+  .hero .ticket, .answered > .verdict, .ticket.big { view-transition-name: ticket; }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .18s; }
 }
 /* 첫 화면. 작은 휴대폰에서도 번호를 적는 단추까지 한 화면에 들어오게 한다 */
 main:has(.hero) { padding-top: 10px; }
@@ -306,8 +321,17 @@ main:has(.hero) { padding-top: 10px; }
   .hero .ticket { margin-top: 12px; }
   .hero .half { --d: 24cqi; }
 }
+/* 예시로 적은 번호가 숫자 폭이 넓은 글꼴에서도 끝까지 보이게 한다 */
+@media (max-width: 439px) { .row input::placeholder { font-size: 16px; letter-spacing: -0.02em; } }
+@media (max-width: 374px) {
+  .row button { padding: 0 11px; }
+  .row input::placeholder { font-size: 15px; }
+}
 /* 폭 320, 높이 568까지. 글과 여백만 줄이고 단추와 칸은 52px로 둔다 */
 @media (max-width: 339px) {
+  .row input { padding: 0 6px 0 8px; font-size: 16px; }
+  .row button { padding: 0 9px; font-size: 16px; }
+  .row input::placeholder { font-size: 14px; letter-spacing: -0.04em; }
   .top { min-height: 48px; }
   main:has(.hero) { padding-top: 4px; }
   .hero h1 { font-size: 25px; line-height: 1.22; }
@@ -323,10 +347,45 @@ main:has(.hero) { padding-top: 10px; }
 }
 .hero .aside { margin-top: 4px; }
 .aside .second { margin-top: 8px; }
-.voice { margin-top: 52px; padding-top: 16px; border-top: 3px solid var(--ink); }
+/* 리콜 소식이 어디까지 왔는지. 칸 하나가 공지, 글, 답 하나다. 리콜을 말한 칸만 빨갛게 채우고 나머지는 비워, 색을 가려 보지 못해도 갈린다 */
+.reach, .voice { margin-top: 52px; padding-top: 16px; border-top: 3px solid var(--ink); }
+.reach.whole { margin-top: 0; padding-top: 0; border: 0; }
+.reach :is(h1, h2) { margin: 0; font-size: clamp(26px, 7.4vw, 40px); line-height: 1.26; letter-spacing: -0.03em; }
+.reach :is(h1, h2) .line { display: inline-block; }
+.reach > .fact { margin: 12px 0 8px; }
+.legs { margin: 18px 0 14px; padding: 0; list-style: none; }
+.leg { padding: 14px 0 12px; border-top: 1px solid var(--line); container-type: inline-size; }
+.leg h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 8px; font: 700 20px/1.3 var(--head); letter-spacing: -0.02em; }
+.leg p { margin: 8px 0 0; font-size: 15px; color: var(--soft); }
+.tally { white-space: nowrap; }
+.tally b { font: 700 34px/1 var(--mono); letter-spacing: -0.03em; }
+.tally small { font: 400 15px/1 var(--sans); letter-spacing: 0; color: var(--soft); }
+/* 한 주의 답 16개가 어느 폭에서도 한 줄에 들어가는 크기 */
+.boxes { --box: clamp(11px, (100cqi - 54px) / 16 - 3px, 16px); display: flex; flex-wrap: wrap; gap: 3px; }
+.boxes i { width: var(--box); height: var(--box); border: 1.5px solid var(--soft); border-radius: 2px; }
+.boxes .hit { background: var(--mark); border-color: var(--mark); }
+.weekly li { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+.week { flex: 0 0 48px; white-space: nowrap; font: 700 15px/1.3 var(--mono); }
+.names { margin-bottom: 12px; container-type: inline-size; }
+.names .boxes { --box: clamp(9px, (100cqi - 130px) / 14 - 3px, 16px); }
+.names .week { flex-basis: 124px; font: 600 15px/1.3 var(--sans); }
+.next { font-size: 15px; color: var(--soft); }
+/* 마지막 칸은 확인표의 아래 반쪽처럼 노란 종이다. 답이 거기에 있다 */
+.leg:last-child { --ink: #1b1b19; --soft: #4a4530; --bg: #fff; margin-top: 2px; padding: 16px 16px 18px; color: var(--ink); color-scheme: light; background: var(--tag); border: 0; border-radius: 0 0 10px 10px; -webkit-mask: radial-gradient(circle at 50% .5px, #0000 3px, #000 3.6px) 0 0 / 14px 100% round no-repeat; mask: radial-gradient(circle at 50% .5px, #0000 3px, #000 3.6px) 0 0 / 14px 100% round no-repeat; }
+.leg:last-child .do { font-size: 17px; color: var(--ink); background: none; }
 .who { margin: 0; font: 700 30px/1.3 var(--head); letter-spacing: -0.03em; }
-.says h2 { margin: 2px 0 14px; font-size: 20px; text-wrap: balance; }
+.says h2 { margin: 2px 0 14px; font-size: 20px; }
 .told > :first-child { margin-top: 0; }
+/* 부탁과 답이 오가는 채팅. 내 말은 오른쪽 먹색, 돌아온 답은 왼쪽 회색 */
+.chat { margin: 0 0 8px; padding: 0; list-style: none; }
+.chat li + li { margin-top: 16px; }
+.chat .fine { margin: 0 0 4px; }
+.bubble { width: fit-content; max-width: min(88%, 420px); padding: 12px 14px; font-size: 16px; line-height: 1.5; background: var(--quiet); border-radius: 4px 16px 16px 16px; }
+.chat .me { text-align: right; }
+.me .bubble { margin: 0 0 0 auto; text-align: left; color: #fff; background: var(--strip); border-radius: 16px 4px 16px 16px; }
+.me .bubble a { color: #cfccc2; }
+.bubble img { display: block; width: 100%; height: auto; margin-bottom: 8px; border-radius: 8px; }
+.bubble p { margin: 0; }
 .lead + .steps { margin-top: 20px; }
 .steps { margin: 0 0 12px; padding: 0; list-style: none; counter-reset: step; }
 .steps li { position: relative; padding: 12px 0 12px 46px; border-top: 1px solid var(--line); counter-increment: step; }
@@ -340,8 +399,14 @@ main:has(.hero) { padding-top: 10px; }
 .send { display: flex; flex-wrap: wrap; gap: 8px; }
 .send button { flex: 1 1 140px; height: 52px; }
 .pick { display: flex; gap: 8px; }
-.pick a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; font: 600 17px/1 var(--head); text-decoration: none; border: 1.5px solid var(--ink); border-radius: 8px; }
+.pick a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; font: 600 17px/1 var(--head); letter-spacing: -0.01em; text-decoration: none; border: 1.5px solid var(--ink); border-radius: 8px; }
 .pick a[aria-current] { color: var(--bg); background: var(--ink); }
+/* 라벨은 휴대폰으로 찍는다. 넓은 화면에는 이 화면을 휴대폰으로 옮길 QR을 두고, 스스로 찍을 수 있는 태블릿에서는 뺀다 */
+.handoff { display: none; gap: 18px; align-items: center; margin-top: 26px; }
+.handoff p { margin: 0; font-size: 15px; line-height: 1.5; }
+@media (min-width: 900px) and (not (pointer: coarse)) { .handoff { display: flex; } }
+/* 흰 화면에서는 QR의 흰 테두리가 보이지 않아, 그만큼 당겨 글과 왼쪽 줄을 맞춘다 */
+@media (prefers-color-scheme: light) { .handoff img { margin: 0 -8px 0 -12px; } }
 @media (min-width: 900px) {
   /* 태블릿 폭에서도 제목이 두 줄에 들어가게 표와 글자를 함께 줄인다. 왼쪽 글은 표의 세로 가운데에 두어 제목이 두 반쪽과 나란하다 */
   .hero { display: grid; grid-template-columns: minmax(0, 1fr) min(540px, 52vw); grid-template-rows: 1fr auto auto 1fr; gap: 0 min(64px, 5vw); padding-top: 20px; }
@@ -352,5 +417,13 @@ main:has(.hero) { padding-top: 10px; }
   .hero .lead { font-size: min(20px, 2vw); }
   .hero .aside { margin-top: 24px; }
   .voice { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 64px; margin-top: 72px; padding-top: 24px; }
+  .reach { margin-top: 72px; padding-top: 24px; }
+  /* 공지에서 내 물건까지 왼쪽에서 오른쪽으로 읽는다. 노란 종이는 왼쪽 옆이 뜯긴 반쪽이다 */
+  .legs { display: grid; grid-template-columns: 1fr 1.5fr 1.6fr 1.4fr; gap: 30px; margin: 28px 0 20px; }
+  .leg { padding: 12px 0 0; border-top: 1px solid var(--ink); }
+  .leg h3 { display: block; margin-bottom: 14px; }
+  .tally { display: block; margin-top: 6px; }
+  .tally b { font-size: 64px; }
+  .leg:last-child { margin: 0; padding: 12px 18px 20px 22px; border-radius: 0 10px 10px 0; -webkit-mask: radial-gradient(circle at .5px 50%, #0000 3px, #000 3.6px) 0 0 / 100% 14px no-repeat round; mask: radial-gradient(circle at .5px 50%, #0000 3px, #000 3.6px) 0 0 / 100% 14px no-repeat round; }
   .who { font-size: 34px; }
 }

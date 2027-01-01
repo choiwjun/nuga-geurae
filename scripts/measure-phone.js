@@ -23,6 +23,7 @@ const PAGES = [
   ['라벨', '/label?m=stokke-yoyo3'],
   ['찾기', `/find?q=${encodeURIComponent('유모차')}`],
   ['만든 방법', '/about'],
+  ['합계를 푼 화면', '/reach'],
 ];
 
 const profile = mkdtempSync(path.join(os.tmpdir(), 'nuga-chrome-'));
