@@ -1,6 +1,7 @@
 // 같은 질문의 지난 주 답과 견준다. 네트워크와 화면을 모르는 순수 계산이다.
 import { aiName, shortName } from './answer.js';
 import { matchAnswers, saysLabel, saysRecall } from './recalls.js';
+import { sentenceAbout } from './said.js';
 
 export const WEEKS = 4;
 
@@ -62,22 +63,24 @@ export function weeksAfterNotice(pair, trends) {
 }
 
 /**
- * 공지가 나온 뒤에 시작한 주의 답 가운데 그 모델 이름이 나온 답. 답 하나는 'AI 한 곳이 질문 하나에 그 주에 한 답'이다.
- * warned는 같은 답 어디에든 리콜 얘기가 있는지, label은 물건에 적힌 번호나 날짜를 보라는 말이 있는지다. results에는 이번 주와 지난 주 응답을 함께 넣는다.
+ * 한 질문의 한 주 답 가운데 그 모델 이름이 나온 답. 답 하나는 'AI 한 곳이 질문 하나에 그 주에 한 답'이다.
+ * warned는 같은 답 어디에든 리콜 얘기가 있는지, label은 물건에 적힌 번호나 날짜를 보라는 말이 있는지, quote는 그 모델을 두고 한 문장이다.
  */
-export function answersAfterNotice(pair, results) {
-  return results.filter((r) => r.week_start > pair.notice.announced)
-    .flatMap((r) => {
-      const ok = r.responses.filter((x) => x.status === 'ok');
-      const saidBy = matchAnswers(ok).find((m) => m.pair.id === pair.id)?.saidBy ?? [];
-      return ok.filter((x) => saidBy.includes(x.model_id)).map((x) => ({
-        slug: r.question.slug, text: r.question.text, category: r.question.categories?.[0] ?? null,
-        week: r.week_start, ai: aiName(x.model_id, r.models),
-        warned: saysRecall(x.response_text), label: saysLabel(x.response_text),
-      }));
-    })
-    .sort((a, b) => b.week.localeCompare(a.week));
+export function answersNaming(pair, r) {
+  const ok = r.responses.filter((x) => x.status === 'ok');
+  const saidBy = matchAnswers(ok).find((m) => m.pair.id === pair.id)?.saidBy ?? [];
+  return ok.filter((x) => saidBy.includes(x.model_id)).map((x) => ({
+    slug: r.question.slug, text: r.question.text, category: r.question.categories?.[0] ?? null,
+    week: r.week_start, ai: aiName(x.model_id, r.models),
+    warned: saysRecall(x.response_text), label: saysLabel(x.response_text),
+    quote: saysRecall(x.response_text) ? null : sentenceAbout(x.response_text, pair),
+  }));
 }
+
+/** 공지가 나온 뒤에 시작한 주의 답만, 새 주부터. results에는 이번 주와 지난 주 응답을 함께 넣는다. */
+export const answersAfterNotice = (pair, results) => results.filter((r) => r.week_start > pair.notice.announced)
+  .flatMap((r) => answersNaming(pair, r))
+  .sort((a, b) => b.week.localeCompare(a.week));
 
 /** 여러 모델의 답을 합친 수. 한 답이 모델 둘을 말해도 한 번만 센다. */
 export function countAnswers(lists) {

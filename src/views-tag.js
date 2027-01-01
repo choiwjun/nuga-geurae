@@ -2,23 +2,24 @@
 // 번호의 위쪽 반은 파는 사람이 사기 전에(/ask), 아래쪽 반은 사는 사람이 받는 날에(/tag) 읽는다.
 import { html } from './html.js';
 import { pairs } from './recalls.js';
-import { checkItem, todayKst } from './check.js';
+import { STAMP, checkItem, todayKst } from './check.js';
 import { joined, perUnit, tailLength, withFixed } from './tag.js';
-import { SAMPLE_PAIR, aiSays, contactLine, day, fallbackNote, heard, lookAgain, message, onLabel, out, sampleLabel, saveButton, scan, scanNote } from './parts.js';
+import { SAMPLE_PAIR, action, aiSays, contactBox, day, fallbackNote, heard, lookAgain, message, onLabel, out, sampleLabel, saveButton, scan, scanNote } from './parts.js';
 
-const RESULT = {
-  target: { stamp: '리콜 대상', tone: 'bad', said: '리콜 대상이에요', told: '리콜 대상으로 나왔어요' },
-  maybe: { stamp: '대상 번호', tone: 'bad', said: '공지의 대상 번호예요', told: '공지의 대상 번호로 나왔어요' },
-  outside: { stamp: '대상 범위 밖', tone: 'ok', said: '공지의 대상 범위 밖이에요', told: '공지의 대상 범위 밖으로 나왔어요' },
+/** 결과를 문장으로. said는 화면에서, told는 남에게 보낼 글에서 쓴다 */
+export const RESULT = {
+  target: { said: '리콜 대상이에요', told: '리콜 대상으로 나왔어요' },
+  maybe: { said: '공지의 대상 번호예요', told: '공지의 대상 번호로 나왔어요' },
+  outside: { said: '공지의 대상 범위 밖이에요', told: '공지의 대상 범위 밖으로 나왔어요' },
 };
-const bad = (tag) => RESULT[tag.result].tone === 'bad';
+const bad = (tag) => STAMP[tag.result].tone === 'bad';
 
 /** 가로로 가른 번호의 한쪽. 화면 낭독기는 옆의 글로 같은 번호를 읽는다. 아직 안 읽은 쪽은 8의 자국만 옅게 보인다. */
 const half = (side, { digits, places, id }) => html`<span class="half ${side}" aria-hidden="true"><span${id && html` id="${id}"`}>${digits || '8'.repeat(places)}</span></span>`;
 
-const stub = (side, { words, form, ...rest }) => {
+const stub = (side, { words, form, mark, ...rest }) => {
   const [text, box, cut] = [html`<div class="words">${words}</div>`, form && html`<div class="form">${form}</div>`, half(side, rest)];
-  return html`<section class="stub ${side}${!rest.digits && ' blank'}">${side === 'up' ? [text, box, cut] : [cut, text, box]}</section>`;
+  return html`<section class="stub ${side}${!rest.digits && ' blank'}">${side === 'up' ? [text, box, cut] : [cut, text, box]}${mark}</section>`;
 };
 
 /** 확인표 한 장: AI가 그래, 파는 사람이 그래, 라벨이 그래. state는 두 반쪽의 사이: apart(아직), joined(이어짐), differ(다름) */
@@ -28,13 +29,14 @@ ${stub('up', { places, ...up })}
 ${stub('down', { places, ...down })}
 </div>`;
 
-export const stamp = ({ result }) => html`<b class="stamp ${RESULT[result].tone}">${RESULT[result].stamp}</b>`;
+export const stamp = ({ result }) => html`<b class="stamp ${STAMP[result].tone}">${STAMP[result].text}</b>`;
 const dated = (pair) => pair.check.type === 'bought-by';
 /** 마지막 목소리. 산 날짜는 라벨이 아니라 영수증에 있다. */
 export const lastWord = (pair) => (dated(pair) ? '영수증이 그래' : '라벨이 그래');
 /** 아직 비어 있는 아래 반쪽을 파는 사람에게 보여 줄 때 */
 const waiting = (pair) => html`<h2>${lastWord(pair)}</h2><p>받는 날 사는 사람이 읽을 반쪽이에요.</p>`;
-const thing = (pair) => (pair.part ? `${pair.name} ${pair.part}` : pair.name);
+/** 부속품이 대상인 공지는 그 부속품까지 부른다 */
+export const thing = (pair) => (pair.part ? `${pair.name} ${pair.part}` : pair.name);
 
 /** 반쪽에 적힌 것을 글로. 인증번호와 산 날짜는 다 적고, 물건마다 다른 번호는 끝자리만 적는다. */
 const readOut = ({ check }, { whole, tail }) => {
@@ -46,12 +48,12 @@ const readOut = ({ check }, { whole, tail }) => {
 /** 적은 값으로 표를 만들지 못한 까닭 */
 const wrong = ({ check }, typed) => {
   const { head, text, like } = lookAgain(check, checkItem(check, typed));
-  return html`<p class="wrong" role="alert"><b>${head}.</b> ${text}${like && html`<br>${like.name}: <b class="nowrap">${like.number}</b>`}</p>`;
+  return html`<p class="wrong" role="alert"><b>${head}.</b> ${text}${like && html`<br>${like.name}: <b class="n">${like.number}</b>`}</p>`;
 };
 
 /** 라벨을 비추거나 번호를 적는 칸. 적은 번호는 판정에만 쓰고, 다음 주소에는 끝자리만 남는다. */
 const readForm = (pair, { action, button, typed, fills }) => html`<form method="post" action="${action}">
-${onLabel(pair) && scan}
+${onLabel(pair) && scan()}
 <label for="v">${dated(pair) ? '처음 산 날짜' : pair.check.label}</label>
 <input type="hidden" id="m" value="${pair.id}">
 <input id="v" name="v" value="${typed ?? ''}" required maxlength="60" autocomplete="off" ${dated(pair) ? html`type="date" min="2010-01-01" max="${todayKst()}"` : html`type="text" autocapitalize="characters" spellcheck="false" placeholder="예: ${pair.check.example}"`} data-fills="${fills}" data-places="${tailLength(pair.check)}">
@@ -59,7 +61,7 @@ ${typed && wrong(pair, typed)}
 <button>${button}</button>
 </form>`;
 
-const todo = (pair) => html`<p>${pair.todo.replace(/^대상이면 /, '')}</p>${pair.contact && html`<p><b>공지에 적힌 문의처</b><br>${contactLine(pair.contact)}</p>`}`;
+const todo = (pair) => html`<p>${action(pair)}</p>${contactBox(pair, true)}`;
 
 /** 사는 사람이 파는 사람에게 보낼 글. 링크를 못 여는 사람도 답할 수 있게 물어볼 것을 먼저 적는다. */
 export const askMessage = (pair, base) => (pair.check
@@ -164,7 +166,7 @@ ${sample && SAMPLE}
 <h1>${both ? both.head : html`${thing(pair)}, <span class="line">파는 사람은 ${bad(seller) ? '대상이래요' : '대상이 아니래요'}</span>`}</h1>
 <p class="lead">${both ? both.text : `${readOut(pair, seller)}. 받는 날 ${dated(pair) ? '영수증 날짜를 적어' : '라벨을 비춰'} 나머지 반쪽을 맞춰 보세요.`}</p>
 ${ticket({ ai: heard(rest.row, rest.week), state: both?.state ?? 'apart', places: tailLength(pair.check), up, down })}
-${sample && html`<div class="try">${!mine && sampleLabel('견본 라벨 비춰 보기')}<p class="fine">견본 라벨의 번호는 142AA0062238이라 다르고, 142AA0062239를 적으면 이어져요.</p><p class="go"><a href="${here}&b=${tries.same}">이어진 표 보기</a><a href="${here}&b=${tries.other}">다른 표 보기</a></p></div>`}
+${sample && html`<div>${!mine && sampleLabel('견본 라벨 비춰 보기')}<p class="fine">견본 라벨의 번호는 142AA0062238이라 다르고, 142AA0062239를 적으면 이어져요.</p><p class="go"><a href="${here}&b=${tries.same}">이어진 표 보기</a><a href="${here}&b=${tries.other}">다른 표 보기</a></p></div>`}
 ${mine && html`<p class="go"><a href="${here}">다시 맞춰 보기</a>${saveButton({ pair, week: rest.week, result: mine.result })}</p>`}
 ${bad(mine ?? seller) && html`<section><h2>대상이면 할 일</h2>${seller.fixed === true && html`<p>파는 사람은 교환이나 수리를 받았다고 했어요. 내역을 함께 보여 달라고 하세요.</p>`}${todo(pair)}</section>`}
 ${noticeSays({ pair, ...rest })}

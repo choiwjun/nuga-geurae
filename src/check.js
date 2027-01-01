@@ -78,6 +78,13 @@ export function checkItem(rule, raw, today = todayKst()) {
 /** 대상인지 아닌지 답이 나온 결과인가. close와 unreadable은 라벨을 다시 봐야 한다. */
 export const decided = (result) => ['target', 'maybe', 'outside'].includes(result);
 
+/** 답이 나오면 확인표에 찍는 도장. 서버가 만든 화면과 첫 화면의 브라우저가 같은 말을 쓴다. */
+export const STAMP = {
+  target: { text: '리콜 대상', tone: 'bad' },
+  maybe: { text: '대상 번호', tone: 'bad' },
+  outside: { text: '대상 범위 밖', tone: 'ok' },
+};
+
 /** 적은 값이 이 물건의 번호로 보이는가. 물건을 고르지 않았을 때 어떤 물건인지 짐작하는 데 쓴다. */
 export function looksLike(rule, raw) {
   if (!rule || rule.type === 'bought-by') return false;

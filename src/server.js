@@ -2,13 +2,13 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { createClient } from './genrank.js';
 import { brandOf, readAnswer, recalledAcross, saidBrand } from './answer.js';
-import { checkItem, todayKst } from './check.js';
+import { checkItem, decided, todayKst } from './check.js';
 import { find } from './find.js';
 import { MAX_CHARS, SAMPLE, noticesWithCode, readPasted } from './pasted.js';
 import { KINDS_BY_CATEGORY, NOTICES_CHECKED_ON, notices, noticesAbout, pairs } from './recalls.js';
 import { brandPageOf, brands, kinds, kindOf } from './shelves.js';
 import { countSources } from './sources.js';
-import { answersAfterNotice, compareWeeks, countAnswers, weeksAfterNotice, weeksBefore } from './weeks.js';
+import { answersAfterNotice, answersNaming, compareWeeks, countAnswers, weeksAfterNotice, weeksBefore } from './weeks.js';
 import { halfPicture } from './preview.js';
 import { makeTag, readTag } from './tag.js';
 import * as tagView from './views-tag.js';
@@ -17,8 +17,10 @@ import * as view from './views.js';
 
 const questions = JSON.parse(await readFile(new URL('../data/questions.json', import.meta.url), 'utf8'));
 const SLUG = /^[a-z0-9-]{1,120}$/;
+/** 사이트맵에 넣고 미리보기 그림을 따로 만든 질문 */
+const listed = new Set([...questions.examples.map((e) => e.slug), ...questions.watch]);
 const FILES = { '/style.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/mine.js': 'text/javascript; charset=utf-8', '/icon.svg': 'image/svg+xml' };
-for (const name of ['home', 'question', ...pairs.map((p) => p.id), ...kinds.map((k) => k.slug), 'label', 'ask', 'tag', 'read', 'about']) FILES[`/og/${name}.png`] = 'image/png';
+for (const name of ['home', 'question', ...[...listed].map((s) => `q-${s}`), ...pairs.map((p) => p.id), ...brands.map((b) => `b-${b.slug}`), ...kinds.map((k) => k.slug), 'label', 'ask', 'tag', 'read', 'about']) FILES[`/og/${name}.png`] = 'image/png';
 for (const name of ['nuga-sans-bold', 'nuga-mono-bold']) FILES[`/fonts/${name}.woff2`] = 'font/woff2';
 FILES['/fonts/OFL.txt'] = 'text/plain; charset=utf-8';
 /** 확인표 링크마다 다른 미리보기 그림. 주소에는 결과와 끝자리만 있다. */
@@ -84,7 +86,8 @@ export function createApp(api = createClient()) {
     const results = loaded.filter((d) => d.week_start === week);
     // 지금 API가 안 되거나 늦어 지난 값을 쓴 질문이 있으면, 그중 가장 오래된 시각
     const old = ok.filter((g) => g.fallback).map((g) => g.savedAt);
-    return { recalled: recalledAcross(results.map(readAnswer)), week, results, missing: questions.watch.length - results.length, savedAt: old.length ? Math.min(...old) : null, receivedAt: ok.length ? Math.min(...ok.map((g) => g.savedAt)) : null };
+    const held = ok.some((g) => g.fallback || g.stale); // 들고 있던 답으로 그린 화면은 중간에 저장하지 않게 한다
+    return { recalled: recalledAcross(results.map(readAnswer)), week, results, missing: questions.watch.length - results.length, savedAt: old.length ? Math.min(...old) : null, held, receivedAt: ok.length ? Math.min(...ok.map((g) => g.savedAt)) : null };
   }
 
   /** 같은 질문의 지난 세 주 답과 견준 것. 못 불러온 주는 missing으로 센다. */
@@ -121,7 +124,7 @@ export function createApp(api = createClient()) {
 
   const pages = {
     async home() {
-      const { recalled, week, results, missing, savedAt, receivedAt, late, row, rows } = await board();
+      const { recalled, week, results, missing, savedAt, receivedAt, held, late, row, rows } = await board();
       const now = recalled.map((r) => row(r.pair));
       const asked = results.map((r) => ({ slug: r.question.slug, text: r.question.text, category: r.question.categories?.[0] ?? null }));
       return {
@@ -129,7 +132,7 @@ export function createApp(api = createClient()) {
         description: '사기 전에는 파는 사람이, 받는 날에는 내가 라벨을 비춰요. 번호 반쪽 둘이 이어지는지, 유모차·카시트·보조배터리·전동킥보드가 정부 리콜 대상인지 견줘요.',
         label: true,
         wide: true,
-        partial: late || savedAt !== null,
+        partial: late || held,
         body: view.home({
           rows, now, before: rows.filter((r) => !now.includes(r) && r.answers.length > 0).sort((a, b) => b.answers.length - a.answers.length),
           said: countAnswers(rows.map((r) => r.answers)),
@@ -150,7 +153,7 @@ export function createApp(api = createClient()) {
     },
     async question(slug, url) {
       if (!SLUG.test(slug)) return null;
-      const { data, fallback, savedAt } = await api.results(slug);
+      const { data, fallback, stale, savedAt } = await api.results(slug);
       const a = readAnswer(data);
       const past = await compared(data);
       const names = a.recalled.map((r) => r.pair.name);
@@ -162,36 +165,36 @@ export function createApp(api = createClient()) {
         description: names.length
           ? `AI ${a.asked}곳의 답에 나온 ${names.join(', ')}에 리콜 공지가 있어요. 내 물건이 대상인지 확인하세요.`
           : `'${a.text}'에 AI ${a.asked}곳이 먼저 말한 이름과 인용한 글이에요. 이번 주 답에서 리콜 공지와 짝이 맞는 모델은 찾지 못했어요.`,
-        image: 'question',
-        partial: fallback || past.missing > 0,
-        body: view.questionPage({ a, fallback, savedAt, checked, past }),
+        image: listed.has(slug) ? `q-${slug}` : 'question',
+        partial: fallback || stale || past.missing > 0,
+        body: view.questionPage({ a: { ...a, recalled: a.recalled.map((r) => ({ ...r, answers: answersNaming(r.pair, data) })) }, fallback, savedAt, checked, past }),
       };
     },
     async model(id, url, base) {
       const pair = pairs.find((p) => p.id === id);
       if (!pair) return null;
       const value = asked(url);
-      const { week, savedAt, late, row } = await board();
+      const { week, savedAt, held, late, row } = await board(), result = checkItem(pair.check, value);
       return {
-        title: `${pair.name} 리콜 대상 확인 | 누가 그래`,
+        title: decided(result) ? `${tagView.thing(pair)}, ${tagView.RESULT[result].said} | 누가 그래` : `${pair.name} 리콜 대상 확인 | 누가 그래`,
         description: `${pair.name} 리콜 공지의 대상과 할 일. ${pair.check ? `확인할 것: ${pair.check.label}` : '판매자에게 물어볼 문장도 있어요.'}`,
         path: `/m/${pair.id}`,
         image: pair.id,
         wide: true,
-        partial: late || savedAt !== null,
-        body: view.modelPage({ pair, row: row(pair), brand: brandPageOf(pair), kind: kindOf(pair), week, savedAt, value, result: checkItem(pair.check, value), base }),
+        partial: late || held,
+        body: view.modelPage({ pair, row: row(pair), brand: brandPageOf(pair), kind: kindOf(pair), week, savedAt, value, result, base }),
       };
     },
     async brand(slug) {
       const brand = brands.find((b) => b.slug === slug);
       if (!brand) return null;
-      const { results, week, missing, savedAt, late, row } = await board();
+      const { results, week, missing, savedAt, held, late, row } = await board();
       const [pair] = brand.pairs;
       return {
         title: `${brand.name} 리콜 공지와 AI 답에 나온 주 | 누가 그래`,
         description: `${brand.pairs.map((p) => p.name).join(', ')} 리콜 공지가 나온 뒤 AI 답에 몇 주나 나왔는지, 그 답의 근거 글은 누가 썼는지, ${brand.name} 이름이 적힌 공지는 무엇인지 모았어요.`,
-        image: pair.id,
-        partial: late || savedAt !== null,
+        image: `b-${brand.slug}`,
+        partial: late || held,
         body: view.brandPage({
           brand, week, missing, savedAt, late, kind: kindOf(pair), rows: brand.pairs.map(row),
           genrank: brandOf(pair, results.flatMap((r) => r.responses.flatMap((x) => x.entities ?? []))), said: saidBrand(pair, results),
@@ -201,13 +204,13 @@ export function createApp(api = createClient()) {
     async kind(slug) {
       const kind = kinds.find((k) => k.slug === slug);
       if (!kind) return null;
-      const { results, week, missing, savedAt, late, row } = await board();
+      const { results, week, missing, savedAt, held, late, row } = await board();
       const asked = results.filter((r) => kind.word.test(r.question.text));
       return {
         title: `리콜 공지가 있는 ${kind.name}, AI 답에는 몇 주나 나왔나 | 누가 그래`,
         description: `${kind.pairs.map((p) => p.name).join(', ')}. 리콜 공지 뒤 AI 답에 나온 주와 근거 글 수, ${kind.name} 리콜 공지 ${kind.notices.length}건을 모았어요.`,
         image: kind.slug,
-        partial: late || savedAt !== null,
+        partial: late || held,
         body: view.kindPage({
           kind, week, missing, savedAt, late, rows: kind.pairs.map(row), brands: brands.filter((b) => b.pairs.some((p) => kind.pairs.includes(p))),
           questions: asked.map(({ question }) => ({ slug: question.slug, text: question.text })), category: asked[0]?.question.categories?.[0] ?? null,
@@ -265,7 +268,7 @@ export function createApp(api = createClient()) {
         image: 'ask',
         label: view.onLabel(pair) && !tag,
         noindex: true,
-        partial: !known || known.late || known.savedAt !== null,
+        partial: !known || known.late || known.held,
         body: tag ? tagView.askedPage({ pair, tag, token, base, ai }) : tagView.askPage({ pair, typed, ai }),
       };
     },
@@ -323,8 +326,7 @@ export function createApp(api = createClient()) {
   }
 
   function sitemap(base) {
-    const slugs = new Set([...questions.examples.map((e) => e.slug), ...questions.watch]);
-    const paths = ['/', ...[...slugs].map((s) => `/q/${s}`), ...pairs.map((p) => `/m/${p.id}`), ...kinds.map((k) => `/k/${k.slug}`), ...brands.map((b) => `/b/${b.slug}`), '/ask', '/label', '/about', '/read'];
+    const paths = ['/', ...[...listed].map((s) => `/q/${s}`), ...pairs.map((p) => `/m/${p.id}`), ...kinds.map((k) => `/k/${k.slug}`), ...brands.map((b) => `/b/${b.slug}`), '/ask', '/label', '/about', '/read'];
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `<url><loc>${base}${p}</loc></url>`).join('\n')}\n</urlset>\n`;
   }
 

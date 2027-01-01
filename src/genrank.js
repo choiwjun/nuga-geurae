@@ -10,6 +10,7 @@ const PAST_FRESH_MS = 30 * 24 * 3600e3; // 지난 주에 잰 답은 바뀌지 �
 const SUNDAY_PER_MINUTE = 9; // GenRank는 새로 재는 일요일(한국 시간)에 분당 10번만 받는다
 const TIMEOUT_MS = 12e3;
 const PATIENCE_MS = 4e3; // 지난 값이 있으면 이만큼만 기다리고 그 값을 먼저 보여 준다
+const QUICK_MS = 300; // 들고 있는 것이 이번 주 답이면 이만큼만 기다린다. 답은 한 주에 한 번 바뀌므로 새로 받는 일은 화면을 보낸 뒤에 마저 한다
 const MAX_ENTRIES = 300;
 
 export class GenRankError extends Error {
@@ -58,7 +59,10 @@ export function createClient({
     if (memory.size > MAX_ENTRIES) memory.delete(memory.keys().next().value);
   }
 
-  const isSunday = (t) => new Date(t + 9 * 3600e3).getUTCDay() === 0;
+  const kst = (t) => new Date(t + 9 * 3600e3);
+  const isSunday = (t) => kst(t).getUTCDay() === 0;
+  /** GenRank는 일요일(한국 시간)마다 새로 재고, 그 일요일의 날짜가 그 주의 이름이다 */
+  const weekOf = (t) => { const d = kst(t); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); };
 
   /** spare: 없어도 화면이 되는 요청. 꼭 필요한 요청의 몫을 남기려고 한도의 절반까지만 쓴다. */
   async function request(url, old, spare) {
@@ -95,20 +99,24 @@ export function createClient({
   const urlOf = (pathname, params) => `${base}${pathname}?${new URLSearchParams({ language: 'ko', ...params })}`;
   const resultsPath = (slug) => `/questions/${encodeURIComponent(slug)}/results`;
 
-  /** → { data, savedAt, fallback } fallback이 true면 API가 안 돼 지난 값을 쓴 것 */
+  /** → { data, savedAt, fallback, stale }
+   *  fallback: API가 안 되거나 새 주 답이 늦어 지난 값을 쓴 것. 화면에 적는다.
+   *  stale: 이번 주 답을 이미 들고 있어 먼저 보여 준 것. 새로 받은 답은 다음 화면부터 쓴다. */
   async function get(pathname, params = {}, { fresh = FRESH_MS, spare = false, wait = patience } = {}) {
     const url = urlOf(pathname, params);
     const old = await saved(url);
     if (old && now() - old.at < fresh) return { data: old.body, savedAt: old.at, fallback: false };
+    const current = old?.body?.week_start >= weekOf(now());
     if (!flying.has(url)) flying.set(url, request(url, old, spare).then((entry) => { keep(url, entry); return entry; }).finally(() => flying.delete(url)));
     let timer;
-    const slow = old && new Promise((_, no) => { timer = setTimeout(() => no(new GenRankError('SLOW', 503)), wait); });
+    const slow = old && new Promise((_, no) => { timer = setTimeout(() => no(new GenRankError('SLOW', 503)), current ? Math.min(wait, QUICK_MS) : wait); });
     try {
       const entry = await (old ? Promise.race([flying.get(url), slow]) : flying.get(url));
       return { data: entry.body, savedAt: entry.at, fallback: false };
     } catch (err) {
-      if (old && err.status !== 404) return { data: old.body, savedAt: old.at, fallback: true };
-      throw err;
+      if (!old || err.status === 404) throw err;
+      const stale = current && (err.code === 'SLOW' || err.status === 429);
+      return { data: old.body, savedAt: old.at, fallback: !stale, stale };
     } finally { clearTimeout(timer); }
   }
 

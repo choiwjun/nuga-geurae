@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { html, safeUrl } from './html.js';
 import { KINDS_BY_CATEGORY, NOTICES_CHECKED_ON, OFFICIAL_SEARCH, noticesAbout, pairs } from './recalls.js';
+import { pickQuote } from './said.js';
 import { bare, blur, clean, decided } from './check.js';
 
 // 파일이 바뀌면 주소도 바뀌게 해, 브라우저가 지난 모양을 쓰지 않게 한다
@@ -73,15 +74,41 @@ ${label && html`<div id="rules" data-rules="${RULES}" hidden></div>`}
 </html>`.toString();
 }
 
-/** 공지 목록 한 줄의 이름. '유모차(유모차)'처럼 같은 말이 두 번 적힌 것은 한 번만, 브랜드 칸에 상표 번호만 적힌 것은 빼고 보여 준다. */
-export const noticeName = ({ brand, item }) => `${/\p{L}/u.test(brand) && !item.includes(brand) ? `${brand} ` : ''}${item.replace(/(\S+)\(\1\)$/, '$1')}`;
+/** 물건 이름 뒤에 ( )로 붙은 인증 품목. '유모차(유모차)'처럼 앞말을 되풀이할 뿐이라 제목에서는 뺀다. */
+const CERT_KIND = /\s*\((?:전지\(충전지만 해당\)|전기담요 및 매트,? 전기침대|전동보드|스케이트보드|이륜자전거|유모차|유아용 침대|유아용 섬유제품|자동차용 어린이 보호장치)\)$/;
+
+/**
+ * 공지 목록 한 줄의 이름: 브랜드와 물건. 한쪽에 다른 쪽이 이미 적혀 있으면 한 번만 쓴다.
+ * 브랜드가 적히지 않은 공지는 '유모차'만 여러 줄 이어지지 않게 모델을 함께 적는다.
+ */
+export function noticeName({ brand, item, model, kind }) {
+  const misplaced = /^전기(?:자전거|요)/.test(brand); // 브랜드 칸에 물건 이름을 적은 공지가 둘 있다
+  const thing = misplaced ? brand : item.replace(CERT_KIND, '');
+  if (/\p{L}/u.test(brand) && !misplaced) { // 상표 번호만 적은 칸은 쓰지 않는다
+    const [first] = brand.replace(/^\(주\)\s*/, '').split(/[\s(]/);
+    return first && thing.toLowerCase().includes(first.toLowerCase()) ? thing : brand.includes(thing) ? brand : `${brand} ${thing}`;
+  }
+  const own = modelText(model).replace(/\s*\((?:제품|전지)\s*:.*$/, ''); // '(전지 : …)' 같은 덧붙임은 뺀다
+  if (!own) return thing;
+  const words = [...thing.split(' '), kind].map((w) => w.slice(-2));
+  // 모델 칸에 '몽구플러스카시트'처럼 물건 이름까지 적혀 있으면 그것만 쓴다
+  return /[가-힣]/.test(own) && words.some((w) => own.includes(w)) ? own : `${thing} ${own}`;
+}
+/** 공지의 모델 칸. '(품명)' 같은 말머리와 ①②를 떼고, '표시사항 누락'처럼 적히지 않은 칸은 비운다. */
+export const modelText = (model) => (/누락|^[^\p{L}\d]*$/u.test(model) ? '' : model.replace(/^\((?:품명|제품명)\)\s*/, '').replace(/[①-⑳]/g, '').replace(/ \| /g, ', '));
 
 /** GenRank의 이 물건 종류 화면. 이름은 우리가 공지를 모은 종류로 적는다. */
 export const kindName = (key) => (KINDS_BY_CATEGORY[key] ?? ['이 물건']).join('·');
 export const kindLink = (key) => out(genrankKind(key), `GenRank.com에서 ${kindName(key)} 종류 보기`);
 
-/** 확인표의 첫 목소리: 이 모델을 말한 AI 답과 그중 리콜을 말한 답. GenRank에서 받은 답이 하나도 없으면 비운다. */
-export const heard = (row, week) => week && { name: row.pair.name, week, said: row.answers.length, warned: row.answers.filter((a) => a.warned).length, kind: row.answers[0]?.category };
+/** 첫 목소리: 이 모델을 말한 AI 답과 그중 리콜을 말한 답. GenRank에서 받은 답이 하나도 없으면 비운다. 공지가 그 주보다 늦게 나왔으면(early) 리콜을 말했는지는 따지지 않는다. */
+export const heard = (row, week, { short = true, at } = {}) => week && { name: row.pair.name, week, at, early: week <= row.pair.notice.announced, said: row.answers.length, warned: row.answers.filter((a) => a.warned).length, kind: row.answers[0]?.category, line: spoken(row, week, short) };
+/** 띠의 둘째 줄: AI가 이 모델을 두고 한 말 한 문장. 떼어 보일 문장이 없으면 까닭을 적는다. */
+const spoken = ({ pair, answers }, week, short) => {
+  const a = pickQuote(answers, { short });
+  if (a) return { text: `“${a.quote.text}”`, ai: a.week === week ? a.ai : `${a.ai} ${shortDay(a.week)}`, at: genrankQuestion(a.slug) };
+  return { text: !answers.length ? '' : pair.relation === 'series' ? '시리즈 이름으로 말한 답이에요. 리콜된 것은 그중 일부 모델이에요.' : '이 모델만 두고 한 짧은 문장은 없어요. 답 원문은 GenRank.com에 있어요.' };
+};
 const heardAt = (kind) => (KINDS_BY_CATEGORY[kind] ? genrankKind(kind) : GENRANK);
 /** 이름에 을이나 를을 붙인다. 숫자나 영어로 끝나는 이름은 모두 모음으로 읽힌다(요요3 쓰리, 에어2 투, FD 에프디). */
 const withObject = (name) => {
@@ -90,11 +117,12 @@ const withObject = (name) => {
 };
 /** 물건을 고르는 칸마다 적어 두는 같은 값. 고르면 첫 화면의 띠가 이 값으로 바뀐다. */
 export const heardData = (h) => h && html` data-of="${withObject(h.name)}" data-said="${h.said}" data-warned="${h.warned}" data-at="${heardAt(h.kind)}"`;
-/** 확인표 맨 위의 띠. 화면을 열 때마다 GenRank API의 답에서 센 값이다. */
-export const aiSays = ({ name, said, warned, week, kind }) => html`<div class="ai">
-<h2>AI가 그래</h2><p>${out(heardAt(kind), 'GenRank.com')} ${shortDay(week)} 주</p>
+/** 확인표와 질문 화면의 검은 띠. 화면을 열 때마다 GenRank API의 답에서 센 값이다. */
+export const aiSays = ({ name, said, warned, week, kind, line, at, early }, h = 'h2') => html`<div class="ai">
+<${h}>AI가 그래</${h}><p>${out(at ?? heardAt(kind), 'GenRank.com')} ${shortDay(week)} 주</p>
+<p class="quote"${!line?.text && ' hidden'}><span>${line?.text}</span> <a href="${line?.at ?? GENRANK}" rel="noopener" target="_blank"${!line?.ai && ' hidden'}>${line?.ai}</a></p>
 <dl><div><dt><span class="of">${withObject(name)}</span> 말한 답</dt><dd><b class="said">${said}</b>개</dd></div>
-<div${said === 0 && ' hidden'}><dt>그중 리콜을 말한 답</dt><dd><b class="warned">${warned}</b>개</dd></div></dl>
+<div${(said === 0 || early) && ' hidden'}><dt>그중 리콜을 말한 답</dt><dd><b class="warned">${warned}</b>개</dd></div></dl>
 </div>`;
 
 const dayOf = (at) => day(new Date(at + 9 * 3600e3).toISOString().slice(0, 10));
@@ -103,7 +131,7 @@ export const fallbackNote = (at) => html`<p class="note">지금 GenRank에서 �
 export const receivedNote = (at) => html`<p class="fine">${dayOf(at)}에 GenRank API에서 받은 답이에요. 새 주 답이 나오면 다시 세고, API가 멈추면 마지막으로 받은 답과 그날을 여기에 적어요.</p>`;
 
 /** 저장 단추. 저장하는 순간의 주와 공지 번호를 기준으로 적어 두고, 그 뒤에 달라진 것을 알려 준다. */
-export const saveButton = ({ pair, name, thing, week, known, result }) => html`<button class="plain" type="button" data-save data-id="${pair?.id ?? ''}" data-name="${pair?.name ?? name}" data-thing="${thing ?? ''}" data-week="${week ?? ''}" data-checked="${NOTICES_CHECKED_ON}" data-notices="${(pair ? noticesAbout(pair) : known).join(',')}" data-result="${decided(result) ? result : ''}" hidden>내 물건으로 저장</button>`;
+export const saveButton = ({ pair, name, thing, week, known, result, look = 'plain' }) => html`<button class="${look}" type="button" data-save data-id="${pair?.id ?? ''}" data-name="${pair?.name ?? name}" data-thing="${thing ?? ''}" data-week="${week ?? ''}" data-checked="${NOTICES_CHECKED_ON}" data-notices="${(pair ? noticesAbout(pair) : known).join(',')}" data-result="${decided(result) ? result : ''}" hidden>내 물건으로 저장</button>`;
 
 // 항공사가 직접 낸 공지. 2026-12-31에 두 글을 열어 읽었다. 두 글 모두 2026년 10월 2일에 올라왔다.
 const NO_FLIGHT = [
@@ -117,6 +145,13 @@ export const flightNote = (kind) => kind === '보조배터리' && html`<span id=
 export const flightLine = (kind) => kind === '보조배터리' && html`<p>제주항공과 에어서울 비행기에는 못 실어요. <a href="#flight">항공사 공지 보기</a></p>`;
 
 export const contactLine = ({ who, tel }) => html`${who} <a href="tel:${tel}">${tel}</a>`;
+/** 공지에 적힌 문의처. 대상이면(call) 그 자리에서 걸 수 있게 번호를 단추로 둔다 */
+export const contactBox = ({ contact }, call) => contact && (call
+  ? html`<div class="call"><p class="fine">공지에 적힌 문의처: ${contact.who}</p>
+<a class="button" href="tel:${contact.tel}">전화하기 ${contact.tel}</a></div>`
+  : html`<p><b>공지에 적힌 문의처</b><br>${contactLine(contact)}</p>`);
+/** 공지에 적힌 조치. 대상인지 이미 가려진 자리에서 쓰므로 '대상이면'을 뺀다 */
+export const action = (pair) => pair.todo.replace(/^대상이면 /, '');
 
 const LIKE = { serial: '대상 번호의 예', prefix: '대상 번호의 앞자리', code: '대상 번호' };
 /** 답을 내지 못한 값에 하는 말. 대상 번호와 비슷하면 '범위 밖'이라고 하지 않고 그 번호를 옆에 보여 준다. */
@@ -140,9 +175,11 @@ const READER_BYTES = ['ort-wasm-simd-threaded.wasm.gz', 'ch_PP-OCRv4_det_infer.o
   .reduce((n, name) => n + statSync(new URL(`../public/label/${name}`, import.meta.url)).size, 0);
 
 /** 라벨 비추기. 스크립트가 켜질 때만 보이고, 손으로 적는 칸은 어느 화면에나 따로 있다. */
-export const scan = html`<div id="scan" data-bytes="${READER_BYTES}" hidden>
-<label class="shoot" for="photo">라벨 찍기 또는 사진 고르기</label>
+export const scan = (beside) => html`<div id="scan" data-bytes="${READER_BYTES}" hidden>
+<div class="shoots">
+<label class="shoot" for="photo">라벨 찍기${beside ? html`<span class="sr"> 또는 사진 고르기</span>` : ' 또는 사진 고르기'}</label>
 <input class="sr" id="photo" type="file" accept="image/*">
+${beside}</div>
 <p id="state" role="status"></p>
 <p id="step" class="fine"></p>
 <p class="slow fine" hidden>휴대폰에 따라 1분 넘게 걸릴 수 있어요. 기다리지 않고 아래 칸에 적어도 돼요.</p>
@@ -151,6 +188,9 @@ export const scan = html`<div id="scan" data-bytes="${READER_BYTES}" hidden>
 
 /** 라벨이 곁에 없는 사람이 눌러 볼 견본. 비추는 칸이 있는 화면에서만 켜진다. */
 export const SAMPLE_PAIR = 'stokke-yoyo3';
+/** 첫 화면에서 한 번 누르면 채워지는 견본 번호. 다시 누르면 끝자리 하나만 다른 번호로 바뀌어 도장이 갈린다. */
+export const trySample = html`<button class="second" type="button" id="try" data-value="142AA0062238" data-other="142AA0062239" hidden>견본으로 해 보기</button>
+`;
 export const sampleLabel = (text) => html`<button class="second" type="button" id="sample" data-model="${SAMPLE_PAIR}" data-src="/label/sample.png" hidden>${text}</button>
 <figure id="sample-label" hidden><img src="/label/sample.png" width="1200" height="800" loading="lazy" alt="직접 그린 견본 라벨. Serial No. 142AA0062238"><figcaption class="fine">직접 그린 견본이에요. 실제 제품 라벨이 아니에요.</figcaption></figure>`;
 
