@@ -129,7 +129,7 @@ test('근거 글은 주소 꼬리표만 다르면 한 번만 센다', () => {
 test('첫 화면: 공지 뒤 몇 주나 나왔는지와 근거 글을 쓴 곳이 카드와 맨 위에 나온다', async () => {
   const { text, cache } = await page(client({ perMinute: 1000 }), '/');
   assert.match(text, /리콜 공지 뒤 최근 3주 중 2주 답에 나왔어요/);
-  assert.match(text.replace(/<[^>]+>/g, ''), /근거 글 2개: 파는 곳·만든 회사 1 · 수수료 안내 0 · 확인 전 1/);
+  assert.match(text.replace(/<[^>]+>/g, ''), /근거 글 2개: 파는 곳·만든 회사 1, 수수료 안내 0, 확인 전 1/);
   assert.match(text, /이번 주 답에는 <b>모델 1개<\/b>가/);
   const plain = text.replace(/<[^>]+>/g, '');
   const [, total, warned] = plain.match(/말한 AI 답 (\d+)개 중 리콜을 함께 말한 답은 (\d+)개/);

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/server.js';
 import { createClient } from '../src/genrank.js';
-import { changes, hasWords, isOld, settle } from '../public/mine.js';
+import { changes, hasWords, headline, isOld, settle } from '../public/mine.js';
 import { noticesAbout, pairs } from '../src/recalls.js';
 import { startFake } from './fake-genrank.js';
 
@@ -51,6 +51,16 @@ test('내 물건: 바꿔 찾은 종류로 저장하면 그 종류의 새 공지�
   assert.equal(isOld(fresh[1], { ...saved, checked: undefined }), false);
 });
 
+test('내 물건: 새 소식은 첫 화면 맨 위 한 줄로 적고, 확인했으면 지운다', () => {
+  const a = { id: 'a', name: '가', week: '2026-01-04', checked: '2026-01-05', notices: ['1', '2'] }, b = { name: '전기 매트', week: null, checked: '2026-01-01', notices: [] };
+  assert.equal(headline([a], now), '');
+  assert.equal(headline([a, b], now), '전기 매트, 새 리콜 공지 1건');
+  assert.equal(headline([{ ...a, week: '2025-12-28' }], now), '가, 새 주 AI 답에 또 나왔어요');
+  assert.equal(headline([{ ...a, notices: ['1'] }], now), '가, 더 찾은 리콜 공지 1건'); // 저장하기 전에 나온 공지를 나중에 찾았다
+  assert.equal(headline([{ ...a, week: '2025-12-28' }, b], now), '2개에 새 소식이 있어요');
+  assert.equal(headline([settle(b, now)], now), '');
+});
+
 test('모델마다 고정한 공지는 늘 그 모델의 공지에 들어 있다', () => {
   for (const p of pairs) assert.ok(noticesAbout(p).includes(p.notice.no), p.id);
 });
@@ -63,7 +73,7 @@ async function open({ patience } = {}) {
   const server = http.createServer(createApp(api));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   return {
-    fake, later: () => { clock += 7 * HOUR; },
+    fake, later: (hours = 7) => { clock += hours * HOUR; },
     get: (p) => fetch(`http://127.0.0.1:${server.address().port}${p}`),
     close: async () => { server.closeAllConnections(); await new Promise((r) => server.close(r)); await fake.close(); rmSync(dir, { recursive: true }); },
   };
@@ -96,18 +106,19 @@ test('모델 화면: 저장하는 것은 확인 결과뿐이고 적은 번호는
   } finally { await app.close(); }
 });
 
-for (const mode of ['down', 'slow']) {
-  test(`API가 ${mode === 'down' ? '멈추면' : '느리면'} 첫 화면, 모델, 질문 화면이 모두 지난 값이라고 적고 오래 저장하지 않게 한다`, async () => {
+const WEEK = 7 * 24;
+for (const [when, mode, hours, told] of [['API가 멈추면', 'down', 7, true], ['새 주의 답이 늦으면', 'slow', WEEK, true], ['이번 주 답을 들고 있는데 새 답이 늦으면', 'slow', 7, false]]) {
+  test(`${when} 첫 화면, 모델, 질문 화면이 모두 ${told ? '지난 값이라고 적고' : '알림 없이 그 답을 보여 주고'} 오래 저장하지 않게 한다`, async () => {
     const app = await open({ patience: 50 });
     try {
       for (const p of ['/', '/m/stokke-yoyo3', '/q/baby-strollers-best-strollers']) {
         app.fake.state.mode = 'ok';
         assert.doesNotMatch(await (await app.get(p)).text(), /저장해 둔 값을 보여/, p);
-        app.later();
+        app.later(hours);
         app.fake.state.mode = mode;
         const res = await app.get(p);
         assert.equal(res.status, 200);
-        assert.match(await res.text(), /저장해 둔 값을 보여/, p);
+        assert.equal(/저장해 둔 값을 보여/.test(await res.text()), told, p);
         assert.match(res.headers.get('cache-control'), /no-store/, p);
         app.fake.state.mode = 'ok';
         await new Promise((r) => setTimeout(r, 400));

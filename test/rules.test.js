@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { blur, checkItem, isCert } from '../src/check.js';
+import { noticeName } from '../src/parts.js';
 import { CALLED, thingIn, findPair, notices, noticesOfBrand, otherNotices, pairs, partlyRecalled, plainText, saysLabel, saysRecall, search, unitRules } from '../src/recalls.js';
 import { describeSource, sameUrlKey } from '../src/sources.js';
 import { brandOf, readAnswer, shortName } from '../src/answer.js';
@@ -158,6 +159,17 @@ test('찾기: 브랜드 표에 적은 이름은 한글이든 영어든 공지가
   for (const q of ['ㅋ', '리콜', '없는물건']) assert.equal(search(q).notices.length, 0, q);
   assert.equal(new Set(notices.map((n) => n.no)).size, notices.length);
   assert.ok(search('유모차').notices.every((n, i, all) => !i || n.announced <= all[i - 1].announced), '새 공지부터 보여 준다');
+});
+
+test('공지의 제목: 브랜드와 물건을 한 번씩만 적고, 브랜드가 없는 공지는 모델로 갈라 적는다', () => {
+  const title = (no) => noticeName(notices.find((n) => n.no === no));
+  for (const [no, name] of [
+    ['10020829', '스토케 요요3 (Stokke YoYo3) 유모차'], ['10012036', '(주)로리스토어 전동킥보드'], ['10013681', '스케이트보드 (전동킥보드) 퀄리봇S1'],
+    ['10021788', '유모차 맘마카트 데일리'], ['10018542', '테크넘 휴대용 유모차'], ['10015794', '몽구플러스카시트'], ['10019367', '유모차 KES002, M2'], ['10020541', '보조배터리 JTS-PB100'],
+    ['10018924', '전기자전거 NIMO FD, NIMO FD PLUS1, NIMO FD PLUS2, NIMO FD EDITION'], ['10012295', '전기매트'],
+  ]) assert.equal(title(no), name, no);
+  const same = Map.groupBy(notices, noticeName);
+  for (const [name, list] of same) assert.ok(name && !/누락|undefined|품명/.test(name) && list.length < 3, `${name} ${list.length}`);
 });
 
 test('답에 나온 브랜드의 다른 모델 공지: 회사 칸에만 적힌 이름도 찾고, 다른 회사 물건과 다른 낱말은 빼 둔다', () => {
