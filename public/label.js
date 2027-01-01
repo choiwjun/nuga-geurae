@@ -1,6 +1,6 @@
 // 라벨 사진에서 번호를 읽어 아래 칸에 대신 적습니다. 이 파일이 없어도 손으로 적으면 똑같이 됩니다.
-// 사진은 이 브라우저 안에서만 다룹니다. 판정은 하지 않고, 사람이 견줘 본 뒤 단추를 눌러야 확인합니다.
-import { checkItem, isCert, looksLike } from '/check.js';
+// 사진은 이 브라우저 안에서만 다룹니다. 번호를 고르는 것은 사람이고, 첫 화면에서는 번호가 다 채워지면 서버와 같은 규칙으로 도장을 찍습니다.
+import { STAMP, checkItem, decided, isCert, looksLike } from '/check.js';
 import { numbersIn } from '/label-reader.js';
 
 const LONGEST = 2000;
@@ -13,6 +13,9 @@ const state = document.getElementById('state');
 const step = document.getElementById('step');
 const found = document.getElementById('found');
 const sample = document.getElementById('sample');
+const tryIt = document.getElementById('try');
+const why = document.getElementById('why');
+const mark = document.getElementById('mark');
 const total = Number(box.dataset.bytes);
 box.hidden = false;
 
@@ -31,7 +34,7 @@ let worker = null, canvas = null, lines = [], slow, threads = '';
 // 자주 바뀌는 진행 글은 화면 낭독기가 하나하나 읽지 않게 따로 둡니다.
 const say = (text) => { state.textContent = text; step.textContent = ''; };
 const tick = (text) => { step.textContent = text; };
-const busy = (on) => { file.disabled = on; if (sample) sample.disabled = on; box.setAttribute('aria-busy', on); clearTimeout(slow); };
+const busy = (on) => { for (const b of [file, sample, tryIt]) if (b) b.disabled = on; box.setAttribute('aria-busy', on); clearTimeout(slow); };
 
 function drop(why) {
   worker?.terminate();
@@ -48,13 +51,15 @@ function picture(piece) {
 }
 
 /** 고르는 칸을 대신 고른다. 사람이 고른 것과 똑같이 알려서 확인표도 같이 바뀐다. */
-const choose = (id) => { pick.value = id; pick.dispatchEvent(new Event('input')); };
+let choosing = false;
+const choose = (id) => { choosing = true; pick.value = id; pick.dispatchEvent(new Event('input')); choosing = false; };
 
 function use(value) {
+  const like = pick.value ? null : guess(value);
+  delete field.dataset.sample;
   field.value = value;
   field.dispatchEvent(new Event('input'));
-  const like = pick.value ? null : guess(value);
-  if (like) choose(like.value);
+  if (like && !pick.value) choose(like.value);
   for (const b of found.querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === value);
   say(`${value}를 아래 칸에 적었어요. 사진과 한 글자씩 견줘 보세요.${like ? ` ${like.text.split(':')[0]} 번호 모양이라 그 물건으로 골라 두었어요. 다르면 바꾸세요.` : ''}`);
   field.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -137,3 +142,41 @@ sample?.addEventListener('click', async () => {
   try { read(await (await fetch(sample.dataset.src)).blob()); } catch { drop('견본을 받지 못했어요.'); }
 });
 if (pick.options) pick.addEventListener('change', () => { field.placeholder = `예: ${rule()?.example ?? 'A1642'}`; show(); });
+
+// 첫 화면: 번호가 다 채워지는 순간 확인표에 도장을 찍는다. 할 일과 문의처는 단추를 누르면 나온다.
+if (mark) {
+  const button = field.form.querySelector('button[type="submit"]'), before = button.textContent, first = tryIt.textContent;
+  let own = false, stamped = ''; // own: 사람이 직접 고른 물건은 바꾸지 않는다
+  const judge = () => {
+    if (!own) {
+      const like = guess(field.value), id = like && decided(checkItem(ruleOf(like), field.value)) ? like.value : '';
+      if (pick.value !== id) return choose(id); // 고르면 이 함수가 다시 불린다
+    }
+    const result = checkItem(rule(), field.value), now = decided(result) ? result : '';
+    button.textContent = !now ? before : STAMP[now].tone === 'bad' ? '할 일 보기' : '결과 보기';
+    if (now === stamped) return;
+    stamped = now;
+    mark.replaceChildren(...(now ? [make('b', { className: `stamp ${STAMP[now].tone}`, textContent: STAMP[now].text })] : []));
+  };
+  button.style.minWidth = `${button.offsetWidth}px`; // 단추의 말이 바뀌어도 번호 칸의 폭은 그대로다
+  field.addEventListener('input', () => {
+    if (!field.value && !pick.value) own = false;
+    if (!('sample' in field.dataset) && tryIt.textContent !== first) tryIt.textContent = first, why.textContent = '';
+    judge();
+  });
+  pick.addEventListener('input', () => { if (!choosing) own = true; judge(); });
+  addEventListener('pageshow', judge);
+  const { value, other } = tryIt.dataset;
+  tryIt.hidden = false;
+  tryIt.addEventListener('click', () => {
+    const next = field.value === value ? other : value;
+    own = false; lines = []; show();
+    field.dataset.sample = ''; // 파는 사람의 견본 반쪽은 그대로 둔다
+    field.value = next;
+    field.dispatchEvent(new Event('input'));
+    const { marker, digits, below } = rule();
+    say('');
+    why.textContent = `견본 번호예요. 공지는 ${marker} 뒤 숫자가 ${String(below).padStart(digits, '0')}보다 작은 것만 대상으로 적었어요.`;
+    tryIt.textContent = next === value ? `끝자리가 ${other.at(-1)}라면?` : `끝자리가 ${value.at(-1)}이라면?`;
+  });
+}

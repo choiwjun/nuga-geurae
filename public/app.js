@@ -25,29 +25,37 @@ for (const button of document.querySelectorAll('[data-share]')) {
   button.addEventListener('click', () => navigator.share({ text: document.getElementById(button.dataset.share).textContent.trim() }).catch(() => {}));
 }
 
-// 적는 대로 표의 반쪽을 채운다. 대상인지는 단추를 눌러야 나온다
+// 적는 대로 표의 반쪽을 채운다. 첫 화면의 도장은 label.js가 찍는다
 for (const field of document.querySelectorAll('[data-fills]')) {
   const half = document.getElementById(field.dataset.fills), other = document.getElementById('other-half');
   const places = Number(field.dataset.places), sample = other?.textContent;
   // 값이 없으면 8의 자국만 옅게 남긴다
   const fill = (place, digits) => { place.textContent = digits || '8'.repeat(places); place.closest('.stub').classList.toggle('blank', !digits); };
-  field.addEventListener('input', () => {
+  field.addEventListener('input', (event) => {
+    if (event.isTrusted) delete field.dataset.sample; // 견본을 눌러 본 뒤 직접 적으면 파는 사람의 견본 반쪽을 지운다
     const read = field.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
     fill(half, read.length >= places ? read.slice(-places) : read ? '' : sample);
-    if (other) fill(other, read ? '' : sample);
+    if (other) fill(other, read && !('sample' in field.dataset) ? '' : sample);
   });
+  // 뒤로 돌아와 브라우저가 칸을 되살려 놓았으면 표도 그 번호에 맞춘다
+  addEventListener('pageshow', () => { if (field.value) field.dispatchEvent(new Event('input')); });
 }
 
 // 물건을 고르면 표의 첫 줄도 그 물건을 말한 AI 답으로 바뀐다. 수는 서버가 GenRank API의 답에서 세어 칸마다 적어 둔 것이다
 const strip = document.querySelector('.hero .ai'), pick = document.getElementById('m');
 if (strip && pick) {
-  const [name, link, said, warned] = ['.of', 'a', '.said', '.warned'].map((c) => strip.querySelector(c));
+  const [name, link, said, warned, quote, words, by] = ['.of', 'a', '.said', '.warned', '.quote', '.quote span', '.quote a'].map((c) => strip.querySelector(c));
   const all = { of: name.textContent, said: said.textContent, warned: warned.textContent, at: link.href };
+  const lines = JSON.parse(document.getElementById('lines').dataset.lines), first = { text: words.textContent, ai: by.textContent, at: by.href };
   pick.addEventListener('input', () => {
     const [option] = pick.selectedOptions, now = option.value ? option.dataset : all;
     [name.textContent, said.textContent, warned.textContent, link.href] = [now.of, now.said, now.warned, now.at];
     warned.closest('div').hidden = now.said === '0';
+    const line = lines[option.value] ?? first;
+    [words.textContent, by.textContent, by.href] = [line.text, line.ai ?? '', line.at ?? link.href];
+    [quote.hidden, by.hidden] = [!line.text, !line.ai];
   });
+  addEventListener('pageshow', () => { if (pick.value) pick.dispatchEvent(new Event('input')); });
 }
 
 // 첫 화면에서 물건을 골라 두었으면 그 물건의 부탁 글로 바로 간다

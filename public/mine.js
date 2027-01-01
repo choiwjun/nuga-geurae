@@ -37,6 +37,14 @@ export function changes(item, now) {
 /** '확인했어요'를 누르거나 처음 저장할 때의 기준 */
 export const settle = (item, now) => ({ ...item, week: now.week ?? item.week, checked: now.checkedOn, notices: noticesOf(item, now).map((n) => n.no) });
 
+/** 첫 화면 맨 위에 한 줄로 적을 새 소식. 없으면 빈 글 */
+export function headline(items, now) {
+  const news = items.map((item) => ({ item, c: changes(item, now) })).filter(({ c }) => c.fresh.length || c.again);
+  if (news.length !== 1) return news.length ? `${news.length}개에 새 소식이 있어요` : '';
+  const [{ item, c }] = news, recent = c.fresh.filter((n) => !isOld(n, item)).length;
+  return `${item.name}, ${recent ? `새 리콜 공지 ${recent}건` : c.fresh.length ? `더 찾은 리콜 공지 ${c.fresh.length}건` : '새 주 AI 답에 또 나왔어요'}`;
+}
+
 const KEY = 'nuga-mine';
 const MAX = 20;
 function load() {
@@ -92,9 +100,12 @@ async function showMine(box) {
   } catch {
     now = null;
   }
+  const top = document.getElementById('news');
   const redraw = () => {
-    const items = load();
+    const items = load(), news = now && headline(items, now);
     box.hidden = !items.length;
+    top.hidden = !news;
+    top.replaceChildren(...(news ? [el('a', { href: '#mine' }, el('b', {}, '내 물건'), ` ${news}`)] : []));
     const ul = el('ul', { class: 'models' });
     if (now) ul.append(...items.map((x) => row(x, now, redraw)));
     else ul.append(...items.map((x) => el('li', { class: 'model' }, el('a', { class: 'name', href: x.id ? `/m/${x.id}` : `/find?q=${encodeURIComponent(x.name)}` }, x.name), el('p', { class: 'fine' }, '새 소식을 지금 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'))));

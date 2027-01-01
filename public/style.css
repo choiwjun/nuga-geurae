@@ -1,6 +1,6 @@
 /* 배치: 폭 320부터 한 칸, 900부터 두 칸이다. 첫 화면은 휴대폰에서 제목 다음에 확인표, 넓은 화면에서 왼쪽 글과 오른쪽 540px 확인표.
    크기: 본문 17px에 줄 간격 1.65, 제목 26~44px, 양옆 여백 20px, 사진 단추 56px(폭 339까지 52px), 번호 칸과 단추 52px.
-   좁아지는 곳: 389(글과 여백), 359(머리글), 339(첫 화면의 글과 여백, 표의 숫자). 넓어지는 곳: 560(이름과 값을 나란히), 640(목록에 칸 하나 더), 900(두 칸) */
+   좁아지는 곳: 559(첫 화면 표의 여백), 389(글과 여백), 359(머리글), 339(첫 화면의 글과 여백, 표의 숫자). 넓어지는 곳: 560(이름과 값을 나란히), 640(목록에 칸 하나 더), 900(두 칸) */
 /* 제목과 단추는 Nuga Sans, 라벨 번호는 Nuga Mono. 번호는 한 글자만 틀려도 결과가 바뀌어, 0과 O, 1과 I가 또렷이 갈리는 글꼴을 쓴다 */
 @font-face { font-family: "Nuga Sans"; src: url("/fonts/nuga-sans-bold.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
 @font-face { font-family: "Nuga Mono"; src: url("/fonts/nuga-mono-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
@@ -45,8 +45,14 @@ select { width: 100%; height: 52px; padding: 0 36px 0 13px; font: inherit; color
 option { color: #1b1b19; background: #fff; }
 .label-form { margin-top: 24px; }
 .label-form + .fine { margin-top: 14px; }
-.label-form .row + label { margin-top: 14px; }
-.shoot { display: flex; align-items: center; justify-content: center; height: 56px; margin: 0 0 10px; font-size: 17px; color: var(--bg); background: var(--ink); border-radius: 8px; cursor: pointer; }
+.label-form .row ~ label { margin-top: 14px; }
+/* 견본을 눌렀을 때의 설명. 번호 칸 아래에 두어 단추가 밀려 내려가지 않는다 */
+#why { margin: 8px 0 0; }
+#why:empty { display: none; }
+/* 사진 단추. 첫 화면에서는 견본 단추와 나란히 반씩 쓴다 */
+.shoots { display: flex; gap: 8px; margin-bottom: 10px; }
+.shoots > .shoot, .shoots > .second { flex: 1 1 0; height: 56px; margin: 0; padding: 0 6px; }
+.shoot { display: flex; align-items: center; justify-content: center; font-size: 17px; color: var(--bg); background: var(--ink); border-radius: 8px; cursor: pointer; }
 .shoot:has(+ :focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .shoot:has(+ :disabled) { opacity: .6; cursor: default; }
 #scan { margin-bottom: 18px; }
@@ -74,6 +80,9 @@ textarea { display: block; width: 100%; min-height: 200px; padding: 12px 14px; f
 input::placeholder { color: var(--soft); opacity: 1; }
 button { height: 52px; padding: 0 18px; font: 600 17px/1 var(--head); letter-spacing: -0.01em; white-space: nowrap; color: var(--bg); background: var(--ink); border: 0; border-radius: 8px; cursor: pointer; }
 button.second { height: 46px; background: none; color: var(--ink); border: 1.5px solid var(--ink); }
+.second:disabled { opacity: .6; cursor: default; }
+/* 누르면 전화가 걸리는 링크. 단추와 같은 모양이다 */
+.button { display: flex; align-items: center; justify-content: center; height: 52px; padding: 0 18px; font: 600 17px/1 var(--head); letter-spacing: -0.01em; text-decoration: none; color: var(--bg); background: var(--ink); border-radius: 8px; }
 .examples { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 8px; }
 .examples a { display: inline-flex; align-items: center; min-height: 44px; }
 ul { margin: 0; padding: 0; list-style: none; }
@@ -91,7 +100,7 @@ ul + .fine { margin-top: 12px; }
 .links li, .notices li, .sources li { padding: 11px 0; border-bottom: 1px solid var(--line); }
 .ais > li { padding-bottom: 6px; }
 details { margin-top: 12px; }
-summary.do { width: fit-content; padding: 0 16px; font-weight: 600; text-decoration: none; border: 1.5px solid var(--ink); border-radius: 8px; }
+.do { display: flex; align-items: center; width: fit-content; min-height: 46px; padding: 0 16px; font-weight: 600; text-decoration: none; border: 1.5px solid var(--ink); border-radius: 8px; }
 details[open] > summary.do { margin-bottom: 12px; padding: 0; border-color: transparent; }
 button[aria-busy] { opacity: .6; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
@@ -112,8 +121,19 @@ thead th, tfoot th, tfoot td { font-weight: 400; color: var(--soft); }
 .verdict h2 { margin: 0; font-size: 22px; }
 .verdict .fine { margin: 0; }
 .verdict .num { margin: 0 0 12px; }
+.verdict .got + .num { margin: 4px 0 2px; }
+.verdict .got + .num + .fine { margin-bottom: 12px; }
+.call { margin: 10px 0 12px; }
+.call .fine { margin: 0 0 8px; }
 .verdict .head { margin: 0 0 4px; font: 700 20px/1.4 var(--head); letter-spacing: -0.02em; }
-.verdict + form { margin-top: 12px; }
+/* 번호가 가려지면 결과가 화면 맨 위에 온다. 제목까지 함께 보이게 덜 내려간다 */
+.side > .answered { margin-top: 16px; }
+.answered > .verdict { margin-top: 0; scroll-margin-top: 400px; }
+.answered > h2 { margin-top: 28px; }
+.keep { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.keep p { flex: 0 0 100%; margin: 0; }
+.keep > button, .keep form, .keep form button { flex: 1 1 auto; }
+.keep form { display: flex; }
 a[href^="tel:"] { white-space: nowrap; }
 .message { margin-bottom: 12px; padding: 16px 18px; white-space: pre-line; background: var(--quiet); border-radius: 8px; }
 .empty, .note { padding: 14px 16px; background: var(--quiet); border-radius: 8px; }
@@ -129,6 +149,8 @@ footer p:first-child { padding-top: 20px; border-top: 1px solid var(--line); }
 button.plain { height: 44px; padding: 0; margin-right: 18px; font: 400 17px/1 var(--sans); color: inherit; background: none; text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
 .mine { margin: 0 0 36px; }
 .mine .new { color: var(--mark); }
+.news { margin: 0 0 14px; font-size: 15px; line-height: 1.45; }
+.news a { display: block; padding: 11px 14px; border: 1px solid var(--ink); border-radius: 10px; text-decoration: none; }
 .save { margin-top: 10px; }
 p:has(+ [data-save][hidden]) { display: none; }
 /* 모델 목록은 상자 없이 줄로 나눈 표다. 수는 라벨 번호와 같은 글꼴로 세로로 맞추고, 누르면 근거가 펼쳐진다 */
@@ -145,14 +167,28 @@ p:has(+ [data-save][hidden]) { display: none; }
 .item { min-height: 54px; padding: 8px 0; text-decoration: none; list-style: none; }
 .item::-webkit-details-marker { display: none; }
 .item .name { font-size: 17px; line-height: 1.35; color: inherit; }
-.item .name::after { content: "+"; margin-left: 8px; font: 700 17px/1 var(--mono); color: var(--soft); }
-details[open] > .item .name::after { content: "-"; }
+.item .name::after { content: "+"; margin-left: 8px; font: 700 17px/1 var(--head); color: var(--soft); }
+details[open] > .item .name::after { content: "–"; }
 .item .c { font: 700 24px/1 var(--mono); letter-spacing: -0.02em; }
 .item:hover .name { text-decoration: underline; text-underline-offset: 4px; }
 .inside { padding: 0 0 18px; }
 .rows + .fine { margin-top: 12px; }
 .answers li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
 .from { margin-top: 4px; }
+/* AI가 한 말은 검은 칸에, 같은 모델의 리콜 공지는 바로 아래 칸에 */
+.face { overflow: hidden; margin: 10px 0 12px; border-radius: 10px; }
+.face > p { margin: 0; padding: 12px 16px; text-wrap: pretty; }
+.face > .quote { color: #fff; background: var(--strip); }
+.face > .notice { font-weight: 600; background: var(--quiet); }
+.face a { font-size: 15px; font-weight: 400; color: var(--soft); }
+.face .quote a, .face .quote .fine { color: #cfccc2; }
+.quotes { margin: 0 0 24px; }
+.note + .quotes { margin-top: 24px; }
+.quotes li + li { margin-top: 18px; }
+.quotes h3 { margin: 0 0 6px; }
+.quotes .face { margin: 0; }
+.quotes.one { margin: 14px 0 10px; }
+.quotes.one li + li { margin-top: 8px; }
 /* 폭 900부터 두 칸: 왼쪽은 내 번호와 결과, 오른쪽은 공지와 AI 답 */
 @media (min-width: 640px) { .rows .w { display: block; width: 92px; text-align: right; font-size: 15px; color: var(--soft); } }
 @media (min-width: 900px) {
@@ -165,15 +201,23 @@ details[open] > .item .name::after { content: "-"; }
 .ticket, .verdict.bad, .verdict.ok { --ink: #1b1b19; --soft: #4a4530; --line: #1b1b19; --bg: #fff; --field: #fff; --mark: #941a13; --quiet: #fff0a3; color: var(--ink); color-scheme: light; }
 .ticket { container-type: inline-size; margin: 18px 0 14px; }
 /* 표의 첫 줄, AI가 그래. 종이에 적힌 말이 아니라 화면에서 온 말이라 먹색 띠에 적는다 */
-.ai { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 10px 16px; color: #fff; background: var(--strip); border-radius: 10px 10px 0 0; }
-.ai p { margin: 0; font-size: 14px; line-height: 1.45; color: #cfccc2; }
+.ai, .gov { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 10px 16px; color: #fff; background: var(--strip); border-radius: 10px 10px 0 0; }
+.ai p, .gov p { margin: 0; font-size: 14px; line-height: 1.45; color: #cfccc2; }
+.ai .quote { flex: 0 0 100%; margin: 3px 0 2px; font-size: 15px; color: #fff; text-wrap: pretty; }
+.ai .quote a { color: #cfccc2; white-space: nowrap; }
 .ai dl { flex: 0 0 100%; margin: 2px 0 0; }
 .ai dl div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 1.45; }
-.ai dl [hidden] { display: none; }
+.ai [hidden] { display: none; }
 .ai dd { margin: 0; white-space: nowrap; }
 .ai dd b { font: 700 20px/1 var(--mono); }
 .ai .warned { font-size: 26px; color: var(--tag); }
 .ai + .stub.up { margin-top: -1px; border-radius: 0; }
+/* 질문 화면에서는 띠 아래에 표 대신 공지가 붙는다 */
+.model .ai { margin-top: 10px; }
+.gov { margin-bottom: 12px; color: inherit; background: var(--quiet); border-radius: 0 0 10px 10px; }
+.gov p { color: var(--soft); }
+.gov .what { flex: 0 0 100%; margin: 3px 0 2px; font-size: 17px; font-weight: 600; line-height: 1.55; color: inherit; text-wrap: pretty; }
+.ai h4, .gov h4 { margin: 0; font: 700 18px/1.4 var(--head); letter-spacing: -0.02em; }
 .stub { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; margin: 0; padding: 0 16px; background: var(--tag); -webkit-mask-repeat: round no-repeat; mask-repeat: round no-repeat; -webkit-mask-size: 14px 100%; mask-size: 14px 100%; }
 .stub.up { padding-top: 14px; border-radius: 10px 10px 0 0; -webkit-mask-image: radial-gradient(circle at 50% calc(100% - .5px), #0000 3px, #000 3.6px); mask-image: radial-gradient(circle at 50% calc(100% - .5px), #0000 3px, #000 3.6px); }
 /* 띠와 두 장을 1px씩 겹친다. 배율이 딱 떨어지지 않는 휴대폰에서도 사이로 바탕이 비치지 않는다 */
@@ -189,6 +233,8 @@ details[open] > .item .name::after { content: "-"; }
 .hero .whose { flex-wrap: nowrap; width: max-content; margin: 0; }
 .hero .stamp { padding: 1px 7px 2px; font-size: 15px; border-width: 2px; }
 .blank .stamp { display: none; }
+/* 첫 화면에서 번호가 다 채워지면 아래 반쪽 숫자 밑의 빈자리에 도장이 찍힌다 */
+#mark { grid-column: 2; grid-row: 1; align-self: end; justify-self: end; }
 .stub p { margin: 0; }
 .stub p a { display: inline-flex; align-items: center; min-height: 44px; margin: -6px 0; font-size: 16px; font-weight: 600; }
 .stub .form { grid-column: 1 / -1; padding-top: 12px; }
@@ -230,9 +276,17 @@ details[open] > .item .name::after { content: "-"; }
 @media (prefers-reduced-motion: no-preference) {
   .joined.big .stub.down { animation: join .45s cubic-bezier(.2, .9, .3, 1) .15s backwards; }
   @keyframes join { from { transform: translateY(26px); } }
+  #mark .stamp { animation: land .26s cubic-bezier(.2, .9, .3, 1.15); }
+  @keyframes land { from { opacity: 0; transform: rotate(-3deg) scale(1.8); } }
 }
 /* 첫 화면. 작은 휴대폰에서도 번호를 적는 단추까지 한 화면에 들어오게 한다 */
 main:has(.hero) { padding-top: 10px; }
+@media (max-width: 559px) {
+  .hero .ai { padding-block: 8px; }
+  .hero .stub.up { padding-top: 10px; }
+  .hero .up .words { padding-bottom: 8px; }
+  .hero .down .words, .hero .form { padding-top: 8px; }
+}
 @media (max-width: 389px) {
   .row input { padding: 0 10px; }
   .row button { padding: 0 13px; }
@@ -243,17 +297,16 @@ main:has(.hero) { padding-top: 10px; }
 }
 /* 폭 320, 높이 568까지. 글과 여백만 줄이고 단추와 칸은 52px로 둔다 */
 @media (max-width: 339px) {
-  .top { min-height: 52px; }
-  main:has(.hero) { padding-top: 6px; }
+  .top { min-height: 48px; }
+  main:has(.hero) { padding-top: 4px; }
   .hero h1 { font-size: 25px; line-height: 1.22; }
   .hero .lead { font-size: 15px; letter-spacing: -0.02em; }
+  .hero .ticket { margin-top: 10px; }
   .hero .ticket h2 { font-size: 20px; }
-  .hero .ai { padding-block: 8px; }
-  .hero .stub.up { padding-top: 10px; }
-  .hero .up .words { padding-bottom: 8px; }
-  .hero .down .words, .hero .form { padding-top: 8px; }
+  .hero .ai .quote, .hero .ai dl div { font-size: 14px; }
+  .hero .ai .warned { font-size: 22px; }
   .hero .half { --d: 20cqi; }
-  .hero .shoot { height: 52px; }
+  .hero .shoots > .shoot, .hero .shoots > .second { height: 52px; font-size: 16px; }
   .hero #scan { margin-bottom: 10px; }
   .hero label:not(.shoot) { margin-bottom: 4px; line-height: 1.4; }
 }
@@ -279,9 +332,11 @@ main:has(.hero) { padding-top: 10px; }
 .pick a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; font: 600 17px/1 var(--head); text-decoration: none; border: 1.5px solid var(--ink); border-radius: 8px; }
 .pick a[aria-current] { color: var(--bg); background: var(--ink); }
 @media (min-width: 900px) {
-  /* 태블릿 폭에서도 제목이 두 줄에 들어가게 표와 글자를 함께 줄인다 */
-  .hero { display: grid; grid-template-columns: minmax(0, 1fr) min(540px, 52vw); grid-template-rows: auto 1fr; gap: 0 min(64px, 5vw); padding-top: 20px; }
-  .hero .ticket { grid-column: 2; grid-row: 1 / 3; margin-top: 0; }
+  /* 태블릿 폭에서도 제목이 두 줄에 들어가게 표와 글자를 함께 줄인다. 왼쪽 글은 표의 세로 가운데에 두어 제목이 두 반쪽과 나란하다 */
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) min(540px, 52vw); grid-template-rows: 1fr auto auto 1fr; gap: 0 min(64px, 5vw); padding-top: 20px; }
+  .hero .pitch { grid-row: 2; }
+  .hero .aside { grid-row: 3; }
+  .hero .ticket { grid-column: 2; grid-row: 1 / 5; margin-top: 0; }
   .hero h1 { font-size: min(44px, 4.2vw); }
   .hero .lead { font-size: min(20px, 2vw); }
   .hero .aside { margin-top: 24px; }
