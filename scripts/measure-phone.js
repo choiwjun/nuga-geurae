@@ -12,6 +12,7 @@ const home = await (await fetch(base)).text();
 const slug = home.match(/href="\/q\/([a-z0-9-]+)#/)?.[1];
 const PAGES = [
   ['첫 화면', '/'],
+  ['첫 화면, 견본을 누른 뒤', '/', null, '#try'],
   ['첫 화면, 저장한 물건 2개', '/', [{ id: 'stokke-yoyo3', name: '스토케 요요3', week: '2026-12-13', notices: ['10020829'], result: 'outside' }, { name: '보조배터리', week: null, notices: [] }]],
   ['질문', `/q/${slug}`],
   ['모델, 번호를 적은 뒤', '/m/stokke-yoyo3?v=142AA0062238'],
@@ -77,7 +78,7 @@ function measure() {
 
 const rows = [];
 /** 화면을 폭마다 한 번 열고, 밝은 화면과 어두운 화면은 그 자리에서 바꿔 잰다 */
-async function visit([name, url, mine], width) {
+async function visit([name, url, mine, press], width) {
   const { browserContextId } = await call('Target.createBrowserContext');
   const { targetId } = await call('Target.createTarget', { url: 'about:blank', browserContextId });
   const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
@@ -90,6 +91,8 @@ async function visit([name, url, mine], width) {
   await loaded;
   const run = async (expression) => { const r = await tab('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description); return r.result.value; };
   if (mine) await run(`new Promise((ok, no) => { const end = Date.now() + 15000; (function look() { if (document.querySelector('#mine li')) ok(); else if (Date.now() > end) no(new Error('내 물건이 나오지 않음')); else setTimeout(look, 50); })(); })`);
+  // 누르는 화면은 도장이 찍힐 때까지 기다린다
+  if (press) await run(`new Promise((ok, no) => { document.querySelector('${press}').click(); const end = Date.now() + 5000; (function look() { if (document.querySelector('.stamp')) ok(); else if (Date.now() > end) no(new Error('도장이 나오지 않음')); else setTimeout(look, 50); })(); })`);
   for (const scheme of ['light', 'dark']) {
     // 표가 맞붙는 움직임이 끝난 모습을 잰다
     await tab('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }] });

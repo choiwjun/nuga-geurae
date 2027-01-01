@@ -19,6 +19,7 @@ async function look(url) {
     description: meta('description'),
     canonical: decode(html.match(/<link rel="canonical" href="([^"]*)"/)?.[1]),
     letters: decode(body.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, '').length,
+    image: image ? new URL(image).pathname.slice(1) : '',
     picture: picture?.headers.get('content-type') === 'image/png' && picture.ok,
     open: !/<meta name="robots" content="[^"]*noindex/.test(html) && !/noindex/.test(res.headers.get('x-robots-tag') ?? ''),
   };
@@ -38,16 +39,17 @@ await Promise.all(Array.from({ length: 3 }, async () => { while (next < urls.len
 
 const same = (key) => rows.filter((r, i) => rows.findIndex((o) => o[key] === r[key]) !== i).map((r) => r.path);
 const bad = rows.filter((r) => r.fails.length);
+const own = ['title', 'description', 'image'].every((key) => !same(key).length);
 const cell = (s) => s.replace(/\|/g, '/');
 console.log(`# 화면마다 있는 주소
 
-${at}에 ${base}/sitemap.xml 에 적힌 주소 ${rows.length}개를 로그인 없이 하나씩 열었습니다. ${bad.length ? `문제가 있는 주소는 ${bad.length}개입니다.` : '모두 200으로 열렸고, 제목과 설명, 대표 주소, 미리보기 그림이 있었습니다.'} 글자 수는 스크립트를 돌리기 전 첫 HTML의 본문에서 빈칸을 빼고 셌습니다.
+${at}에 ${base}/sitemap.xml 에 적힌 주소 ${rows.length}개를 로그인 없이 하나씩 열었습니다. ${bad.length ? `문제가 있는 주소는 ${bad.length}개입니다.` : `모두 200으로 열렸고, 제목과 설명, 대표 주소, 미리보기 그림이 있었습니다.${own ? ' 제목, 설명, 그림은 주소마다 다릅니다.' : ''}`} 글자 수는 스크립트를 돌리기 전 첫 HTML의 본문에서 빈칸을 빼고 셌습니다.
 
-| 주소 | 응답 | 제목 | 설명 | 글자 수 |
-|---|---|---|---|---|
-${rows.map((r) => `| [${r.path}](${base}${r.path}) | ${r.status} | ${cell(r.title)} | ${cell(r.description)} | ${r.letters.toLocaleString('ko-KR')} |`).join('\n')}
+| 주소 | 응답 | 제목 | 설명 | 미리보기 그림 | 글자 수 |
+|---|---|---|---|---|---|
+${rows.map((r) => `| [${r.path}](${base}${r.path}) | ${r.status} | ${cell(r.title)} | ${cell(r.description)} | [${r.image.split('/').pop()}](../public/${r.image}) | ${r.letters.toLocaleString('ko-KR')} |`).join('\n')}
 
 다시 확인하기: \`npm run check:addresses -- ${base}\``);
 for (const r of bad) console.error(`${r.path}: ${r.fails.join(', ')}`);
-for (const [key, name] of [['title', '제목'], ['description', '설명']]) if (same(key).length) console.error(`${name}이 겹침: ${same(key).join(', ')}`);
-process.exitCode = bad.length || same('title').length || same('description').length ? 1 : 0;
+for (const [key, name] of [['title', '제목'], ['description', '설명'], ['image', '그림']]) if (same(key).length) console.error(`${name}이 겹침: ${same(key).join(', ')}`);
+process.exitCode = bad.length || !own ? 1 : 0;
