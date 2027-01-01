@@ -42,15 +42,15 @@ for (const field of document.querySelectorAll('[data-fills]')) {
 // 물건을 고르면 표의 첫 줄도 그 물건을 말한 AI 답으로 바뀐다. 수는 서버가 GenRank API의 답에서 세어 칸마다 적어 둔 것이다
 const strip = document.querySelector('.hero .ai'), pick = document.getElementById('m');
 if (strip && pick) {
-  const [name, link, said, warned, quote, words, by] = ['.of', 'a', '.said', '.warned', '.quote', '.quote span', '.quote a'].map((c) => strip.querySelector(c));
-  const all = { of: name.textContent, said: said.textContent, warned: warned.textContent, at: link.href };
-  const lines = JSON.parse(document.getElementById('lines').dataset.lines), first = { text: words.textContent, ai: by.textContent, at: by.href };
+  const [name, link, where, said, warned, quote, words, by, ai] = ['.of', 'a', '.where', '.said', '.warned', '.quote', '.quote span', '.quote a', '.by'].map((c) => strip.querySelector(c));
+  const all = { of: name.textContent, said: said.textContent, warned: warned.textContent, at: link.href, where: where.textContent };
+  const lines = JSON.parse(document.getElementById('lines').dataset.lines), first = { text: words.textContent, ai: ai.textContent, at: by.href };
   pick.addEventListener('input', () => {
     const [option] = pick.selectedOptions, now = option.value ? option.dataset : all;
-    [name.textContent, said.textContent, warned.textContent, link.href] = [now.of, now.said, now.warned, now.at];
+    [name.textContent, said.textContent, warned.textContent, link.href, where.textContent] = [now.of, now.said, now.warned, now.at, now.where];
     warned.closest('div').hidden = now.said === '0';
     const line = lines[option.value] ?? first;
-    [words.textContent, by.textContent, by.href] = [line.text, line.ai ?? '', line.at ?? link.href];
+    [words.textContent, ai.textContent, by.href] = [line.text, line.ai ?? '', line.at ?? link.href];
     [quote.hidden, by.hidden] = [!line.text, !line.ai];
   });
   addEventListener('pageshow', () => { if (pick.value) pick.dispatchEvent(new Event('input')); });

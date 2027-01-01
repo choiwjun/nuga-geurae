@@ -1,17 +1,16 @@
 // 리콜 소식이 공지에서 근거 글로, 다시 AI 답으로 얼마나 이어졌나. 첫 화면의 그림과, 그 칸을 하나씩 글로 푼 화면(/reach)
 // 칸 하나가 공지 한 건, 글 한 개, 답 한 개다. 수는 화면을 열 때 받은 답과 data/page-recalls.csv에서 센다.
 import { html } from './html.js';
+import { SAYS } from './genrank.js';
 import { OFFICIAL_SEARCH } from './recalls.js';
-import { CREDIT, RELATION, answerList, day, fallbackNote, genrankKind, genrankQuestion, kindName, list, message, noticeLink, out, shortDay, voice, whole, wholes } from './parts.js';
+import { CREDIT, RELATION, answerList, day, fallbackNote, genrankQuestion, list, message, noticeLink, out, receivedNote, shortDay, voice, whole, wholes } from './parts.js';
+import { byKindLinks, modelList, sideBySide, thisWeek } from './views-models.js';
 import { thing } from './views-tag.js';
-
-/** 합계를 GenRank 종류마다 나눈 수. 수마다 바로 옆에 그 종류 화면으로 가는 링크를 둔다. */
-export const byKindLinks = (byKind, count) => byKind.filter(count).map((k, i) => html`${i > 0 && ', '}${out(genrankKind(k.key), whole(kindName(k.key)))} ${whole(count(k))}`);
 
 /** 지금 값이 아니거나 덜 받았으면 숫자 옆에 적는다 */
 export const countNotes = ({ savedAt, missing, week, late }) => html`${savedAt && fallbackNote(savedAt)}
-${missing > 0 && week && html`<p class="note">질문 ${missing}개는 불러오지 못해 빠졌어요.</p>`}
-${late && html`<p class="note">지난 주 답 일부를 지금 불러오지 못해, 주 수는 모두 받은 주만, 답 수는 받은 답만 셌어요.</p>`}`;
+${missing > 0 && week && html`<p class="note">${SAYS.missing(missing)}</p>`}
+${late && html`<p class="note">${SAYS.counted('주 수는 모두 받은 주만, 답 수는 받은 답만')}</p>`}`;
 
 /** 리콜을 말한 칸(hit)을 앞에 모은다. 같은 수를 옆에 글로도 적어, 화면 낭독기는 칸을 건너뛴다. */
 const boxes = (hit, total) => html`<span class="boxes" aria-hidden="true">${Array.from({ length: total }, (_, i) => (i < hit ? html`<i class="hit"></i>` : html`<i></i>`))}</span>`;
@@ -43,7 +42,8 @@ ${leg({
 ${leg({ name: '내 물건', hit: html`<span aria-hidden="true">?</span><span class="sr">아직 몰라요</span>`, unit: '', body: html`<p>AI도 글쓴이도 내 물건의 번호는 몰라요. 라벨에 적혀 있어요.</p>
 <p><a class="do" href="${toLabel}">내 라벨 번호 넣기</a></p>` })}
 </ol>
-<p class="fine">${CREDIT} ${byKindLinks(byKind, (k) => k.said.total && `답 ${k.said.total}개 중 ${k.said.warned}개`)}. 리콜 공지는 ${out(OFFICIAL_SEARCH, '국가기술표준원')}. 근거 글을 읽고 세는 일은 우리가 했어요.</p>`;
+<p class="fine">${CREDIT} ${byKindLinks(byKind, (k) => k.said.total && `답 ${k.said.total}개 중 ${k.said.warned}개`)}. 리콜 공지는 ${out(OFFICIAL_SEARCH, '국가기술표준원')}. 근거 글을 읽고 세는 일은 우리가 했어요.</p>
+${!got.savedAt && got.receivedAt && receivedNote(got.receivedAt)}`;
 
 const on = (date) => whole(`${day(date)}에`);
 const written = ({ written, changed }) => (written && changed && written !== changed ? html`${on(written)} 쓰고 ${on(changed)} 고친 글` : written ? html`${on(written)} 쓴 글` : html`${on(changed)} 고친 글`);
@@ -64,9 +64,7 @@ const OPEN = 5;
 /** 첫 화면의 그림. 답이 하나도 없으면 그리지 않는다. */
 export const reachFigure = (got) => (!got.said.total ? '' : html`<section class="reach" aria-labelledby="reach">
 ${figure(got, html`<h2 id="reach">${headline(got.said)}</h2>`, '#v')}
-${got.reach.pages.told.length > 0 && html`<details class="from"><summary>리콜을 적은 글 ${got.reach.pages.told.length}개와 그 글을 근거로 든 답</summary>
-${toldPages(got.reach.pages)}</details>`}
-<p class="go"><a class="do" href="/reach">칸마다 어떤 글과 답인지 보기</a></p>
+<p class="go"><a class="do" href="/reach">칸마다 어떤 글과 답인지 보기</a><a href="/reach#answers">AI가 이 모델을 어떻게 말했는지 보기</a></p>
 </section>`);
 
 /** 이 사실을 다른 사람에게 그대로 보낼 말. 수 옆에 출처와, 누구나 다시 셀 수 있는 이 화면의 주소를 적는다 */
@@ -75,10 +73,22 @@ const tell = ({ said, reach: { pages: { naming, told }, weeks } }, base) => `리
 하나씩 보기: ${base}/reach
 AI 답 출처: GenRank.com, ${day(weeks[0].name)} 주부터 ${day(weeks.at(-1).name)} 주까지`;
 
+/** AI 답에 나온 리콜 모델을 모두 적은 표. 이름을 누르면 근거 글과 답 원문이 나온다 */
+const named = ({ now, before, series, week, cited, byKind }) => now.length + before.length + series.length > 0 && html`<section class="voice" aria-labelledby="models">
+<div class="says"><h2 id="models">AI 답에 나온 리콜 모델 ${now.length + before.length + series.length}개</h2></div>
+<div class="told">
+${now.length > 0 && html`${thisWeek({ now, before, cited, byKind })}<h3>이번 주 답에 나온 모델 ${now.length}개</h3>${modelList(now, week)}`}
+${before.length > 0 && html`<details class="from"><summary>지난 세 주에 나온 모델 ${before.length}개</summary>${modelList(before, week)}</details>`}
+${series.length > 0 && html`<details class="from"><summary>시리즈 이름으로만 나온 모델 ${series.length}개</summary>
+<p class="fine">리콜된 것은 그중 일부 모델이에요. AI는 시리즈 이름만 말해, 위의 합계에는 넣지 않았어요.</p>${modelList(series, week)}</details>`}
+<p class="fine">이름을 누르면 근거 글과 GenRank의 답 원문이 나와요. 근거 글은 답 전체에 붙은 것이라 이 모델 얘기가 없는 글도 있어요.</p>
+</div>
+</section>`;
+
 /** 그림의 칸을 하나씩 글로 푼 화면. 누구나 원문을 열어 다시 셀 수 있게 공지, 글, 답마다 링크를 둔다. */
 export function reachPage(got, base) {
-  const { reach: { notices, pages, weeks, ais, answers }, said, every, series, asked } = got;
-  if (!said.total) return html`<h1>리콜 소식은 AI 답까지 왔을까요</h1><p class="lead">지금은 셀 답이 없어요. 리콜 대상 확인은 그대로 돼요.</p><p class="or"><a href="/">처음으로</a></p>`;
+  const { reach: { notices, pages, weeks, ais, answers }, said, every, series, asked, now, before } = got;
+  if (!said.total) return html`<h1>리콜 소식은 AI 답까지 왔을까요</h1><p class="lead">지금은 셀 답이 없어요. 리콜 대상 확인은 그대로 돼요.</p>${named(got)}<p class="or"><a href="/">처음으로</a></p>`;
   const quiet = pages.naming.filter((p) => !p.recalled.length), rest = quiet.slice(OPEN);
   const none = asked.filter((q) => !answers.some((a) => a.slug === q.slug));
   return html`<p class="crumb"><a href="/">처음</a></p>
@@ -108,11 +118,14 @@ ${voice({
     who: 'AI가 그래',
     id: 'answers',
     head: `이 모델을 말한 답 ${said.total}개`,
-    body: html`<ul class="weekly names">${ais.map((a) => line(a.name, a))}</ul>
+    body: html`${sideBySide([...now, ...before])}
+<p>대상을 가르는 라벨 번호나 만든 때를 말한 답은 ${said.total}개 중 ${said.label}개예요.</p>
+<ul class="weekly names">${ais.map((a) => line(a.name, a))}</ul>
 <p class="fine">AI마다 센 답이에요. 아래는 같은 답을 질문마다 모은 것이고, 질문을 누르면 GenRank.com에서 답 원문이 열려요.</p>
 ${answerList(answers)}
 ${none.length > 0 && html`<p class="fine">센 답이 없던 질문: ${none.map((q, i) => html`${i > 0 && ', '}${out(genrankQuestion(q.slug), q.text)}`)}</p>`}`,
   })}
+${named(got)}
 ${voice({
     who: '이렇게 셌어요',
     id: 'how',

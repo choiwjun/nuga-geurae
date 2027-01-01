@@ -191,7 +191,6 @@ details[open] > .item .name::after { content: "–"; }
 .face a { font-size: 15px; font-weight: 400; color: var(--soft); }
 .face .quote a, .face .quote .fine { color: #cfccc2; }
 .quotes { margin: 0 0 24px; }
-.note + .quotes { margin-top: 24px; }
 .quotes li + li { margin-top: 18px; }
 .quotes h3 { margin: 0 0 6px; }
 .quotes .face { margin: 0; }
@@ -332,6 +331,7 @@ main:has(.hero) { padding-top: 10px; }
   .row input { padding: 0 6px 0 8px; font-size: 16px; }
   .row button { padding: 0 9px; font-size: 16px; }
   .row input::placeholder { font-size: 14px; letter-spacing: -0.04em; }
+  .edge .stamp { padding: 2px 7px 3px; font-size: 15px; }
   .top { min-height: 48px; }
   main:has(.hero) { padding-top: 4px; }
   .hero h1 { font-size: 25px; line-height: 1.22; }
@@ -390,12 +390,20 @@ main:has(.hero) { padding-top: 10px; }
 .steps { margin: 0 0 12px; padding: 0; list-style: none; counter-reset: step; }
 .steps li { position: relative; padding: 12px 0 12px 46px; border-top: 1px solid var(--line); counter-increment: step; }
 .steps li::before { content: counter(step); position: absolute; left: 4px; top: 8px; font: 700 28px/1.2 var(--mono); }
+/* 끝자리만 다른 번호 둘. 번호와 도장 아래에 그다음 할 일을 적는다. 번호와 도장이 한 줄에 들어가는 폭부터 나란히 놓는다 */
 .edge { margin: 0 0 16px; }
-.edge a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line); text-decoration: none; }
-.edge li:last-child a { border-bottom: 1px solid var(--line); }
-.edge a:hover .num { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.edge li { padding: 14px 0 6px; border-top: 1px solid var(--line); }
+.edge li:last-child { border-bottom: 1px solid var(--line); }
+.edge .got { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; margin: 0 0 10px; }
+.edge .head { margin: 0 0 6px; font: 700 20px/1.4 var(--head); letter-spacing: -0.02em; }
+.edge .message { margin: 8px 0 4px; }
 .num { font: 700 clamp(22px, 7.2vw, 32px)/1.2 var(--mono); }
 .edge .num b, .num mark { padding: 0 .06em; color: #1b1b19; background: var(--tag); }
+@media (min-width: 1160px) {
+  .edge { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+  .edge li:last-child { border-bottom: 0; }
+  .edge .num { font-size: 28px; }
+}
 .send { display: flex; flex-wrap: wrap; gap: 8px; }
 .send button { flex: 1 1 140px; height: 52px; }
 .pick { display: flex; gap: 8px; }

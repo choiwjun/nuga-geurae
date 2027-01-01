@@ -126,27 +126,27 @@ test('근거 글은 주소 꼬리표만 다르면 한 번만 센다', () => {
   );
 });
 
-test('첫 화면: 공지 뒤 몇 주나 나왔는지와 근거 글을 쓴 곳이 카드와 맨 위에 나온다', async () => {
-  const { text, cache } = await page(client({ perMinute: 1000 }), '/');
+test('합계를 푼 화면의 모델 표: 공지 뒤 몇 주나 나왔는지와 근거 글을 쓴 곳이 나온다', async () => {
+  const { text: whole, cache } = await page(client({ perMinute: 1000 }), '/reach'), text = whole.slice(whole.indexOf('id="models"'));
   assert.match(text, /리콜 공지 뒤 최근 3주 중 2주 답에 나왔어요/);
   assert.match(text.replace(/<[^>]+>/g, ''), /근거 글 2개: 파는 곳·만든 회사 1, 수수료 안내 0, 확인 전 1/);
   assert.match(text, /이번 주 답에는 <b>모델 1개<\/b>가/);
-  const plain = text.replace(/<[^>]+>/g, '');
-  const [, total, warned] = plain.match(/말한 AI 답 (\d+)개 중 리콜을 함께 말한 답은 (\d+)개/);
+  const [, total, warned] = whole.replace(/<[^>]+>/g, '').match(/말한 AI 답 (\d+)개 중 리콜을 함께 말한 답은 (\d+)개/);
   assert.equal(Number(warned), 0);
   assert.ok(Number(total) > 0);
   assert.ok(!text.includes('주 내내'));
-  assert.ok(text.indexOf('href="/read"') > text.indexOf('class="models"'));
   assert.match(cache, /public/);
 });
 
-test('첫 화면: 지난 주 답을 못 불러오면 주 수를 적지 않고 그렇다고 적는다', async () => {
+test('첫 화면과 합계를 푼 화면: 지난 주 답을 못 불러오면 주 수를 적지 않고 그렇다고 적는다', async () => {
   const api = client();
   api.pastResults = async () => { throw new Error('x'); };
-  const { text, cache } = await page(api, '/');
-  assert.ok(!text.includes('리콜 공지 뒤 최근'));
-  assert.match(text, /주 수는 모두 받은 주만, 답 수는 받은 답만 셌어요/);
-  assert.equal(cache, 'no-store');
+  for (const p of ['/', '/reach']) {
+    const { text, cache } = await page(api, p);
+    assert.ok(!text.includes('리콜 공지 뒤 최근'), p);
+    assert.match(text, /주 수는 모두 받은 주만, 답 수는 받은 답만 셌어요/, p);
+    assert.equal(cache, 'no-store', p);
+  }
 });
 
 test('리콜과 라벨 번호를 말한 답 세기: 공지 뒤 답만, 모델을 말한 답만, 두 모델을 말한 답은 한 번만', () => {

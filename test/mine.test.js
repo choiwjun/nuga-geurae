@@ -87,14 +87,14 @@ async function open({ patience } = {}) {
   };
 }
 
-test('첫 화면 카드: 질문과 브랜드가 GenRank로 이어지고 주와 저장 단추가 있다', async () => {
+test('모델 표의 줄: 질문과 브랜드가 GenRank로 이어지고 주와 저장 단추가 있다. 저장한 물건이 나올 자리는 첫 화면에 있다', async () => {
   const app = await open();
   try {
-    const html = await (await app.get('/')).text();
+    const html = await (await app.get('/reach')).text();
     assert.match(html.replace(/<[^>]+>/g, ''), /\n1\/4 주 [^\n]*Claude/);
     assert.match(html, /<li><a href="https:\/\/www\.genrank\.com\/ko-kr\/q\/baby-strollers-best-strollers"/);
     assert.match(html, /<button[^>]* data-save data-id="stokke-yoyo3"[^>]* data-week="2026-01-04"[^>]* disabled>/); // 처음부터 제자리에 있고, 스크립트가 켜면 누를 수 있다
-    assert.match(html, /<section class="mine" id="mine"[^>]* hidden>/);
+    assert.match(await (await app.get('/')).text(), /<section class="mine" id="mine"[^>]* hidden>/);
     const res = await app.get('/now.json');
     const data = await res.json();
     assert.equal(data.week, '2026-01-04');

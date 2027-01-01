@@ -1,6 +1,7 @@
 // 확인표 화면. 맨 위에는 AI 답에서 센 수(GenRank), 그 아래에는 가로로 가른 번호 하나가 있다.
 // 번호의 위쪽 반은 파는 사람이 사기 전에(/ask), 아래쪽 반은 사는 사람이 받는 날에(/tag) 읽는다.
 import { html } from './html.js';
+import { SAYS } from './genrank.js';
 import { pairs } from './recalls.js';
 import { STAMP, checkItem, todayKst } from './check.js';
 import { joined, perUnit, tailLength, withFixed } from './tag.js';
@@ -130,7 +131,7 @@ ${message(`send-${pair.id}`, replyMessage(pair, tag, token, base), { send: '반�
 const noticeSays = ({ pair, week, savedAt }) => html`<section>
 <h2>공지가 그래</h2>
 <p>대상은 ${pair.target.replace(/\.$/, '')}. <span class="fine">${noticeLink(pair.notice)}</span></p>
-${savedAt ? fallbackNote(savedAt) : !week && html`<p class="note">지금은 AI 답을 불러오지 못했어요. 번호는 그대로 맞춰 볼 수 있어요.</p>`}
+${savedAt ? fallbackNote(savedAt) : !week && html`<p class="note">${SAYS.noneBut('번호는 그대로 맞춰 볼 수 있어요.')}</p>`}
 </section>`;
 
 /** 두 반쪽을 견준 말. 끝자리가 같다는 것까지만 말하고, 같은 물건이라고 하지 않는다. */

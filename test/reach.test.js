@@ -54,7 +54,10 @@ const ROWS = [
   { pair: pair('daiichi-allie'), answers: [] },
 ];
 const count = { total: 3, warned: 1, label: 0 };
-const GOT = { reach: reach(ROWS), said: count, every: count, series: [], byKind: [], week: '2026-12-27', asked: [{ slug: 'q', text: '질문' }, { slug: 'power-bank', text: '보조배터리 질문' }] };
+const NONE = { total: 0, seller: 0, commission: 0, notOpened: 0, notChecked: 0 };
+/** 모델 표의 한 줄에 드는 값 */
+const row = (id, answers) => ({ pair: pair(id), answers, ais: [], questions: [], after: { weeks: 0, seen: 0 }, cited: NONE });
+const GOT = { reach: reach(ROWS), said: count, every: count, now: [], before: [], series: [], cited: NONE, byKind: [], week: '2026-12-27', asked: [{ slug: 'q', text: '질문' }, { slug: 'power-bank', text: '보조배터리 질문' }] };
 
 test('첫 화면의 그림: 칸의 수와 글로 적은 수가 같고, 빨간 칸은 리콜을 말한 수만큼만 있다', () => {
   const got = GOT.reach;
@@ -67,7 +70,6 @@ test('첫 화면의 그림: 칸의 수와 글로 적은 수가 같고, 빨간 �
   assert.deepEqual(boxes, [[2, 2], [2, 1], [3, 1], [0, 0]]);
   assert.match(plain(page), /리콜 소식은 AI 답까지 얼마나 왔을까요/); // 하나라도 말했으면 '오지 못했어요'라고 하지 않는다
   assert.match(plain(page), /AI 답 3개 중 리콜을 함께 말한 답은 1개예요/);
-  assert.ok(page.includes(`“${TOLD.note.replaceAll("'", '&#39;')}”`), TOLD.note);
   assert.doesNotMatch(plain(page), /모두 그랬어요/);
   const silent = plain(draw({ said: { ...count, warned: 0 } }));
   assert.match(silent, /리콜 소식은 AI 답까지 오지 못했어요/);
@@ -76,13 +78,17 @@ test('첫 화면의 그림: 칸의 수와 글로 적은 수가 같고, 빨간 �
 });
 
 test('그림의 칸을 푼 화면: 공지, 글, 답이 칸의 수만큼 링크와 함께 있고, 무엇을 뺐는지 적는다', () => {
-  const page = String(reachPage({ ...GOT, every: { ...count, total: 5 }, series: [{ pair: pair('anker-maggo-10k') }] }, 'https://nuga.example'));
+  const maggo = row('anker-maggo-10k', [answer('2026-12-27', 'Claude', []), answer('2026-12-27', 'Gemini', [])]);
+  const page = String(reachPage({ ...GOT, every: { ...count, total: 5 }, series: [maggo] }, 'https://nuga.example'));
   const part = (id, end) => page.slice(page.indexOf(`id="${id}"`), end ? page.indexOf(`id="${end}"`) : undefined);
   for (const { pair: p } of GOT.reach.notices) assert.ok(part('notices', 'pages').includes(`href="/m/${p.id}"`) && part('notices', 'pages').includes(p.notice.url), p.id);
   const pages = part('pages', 'answers');
   for (const c of GOT.reach.pages.naming) assert.ok(pages.includes(c.url.replaceAll('&', '&amp;')), c.url);
+  assert.ok(pages.includes(`“${TOLD.note.replaceAll("'", '&#39;')}”`), TOLD.note);
   assert.match(plain(pages), /리콜도 적은 글 1개.*이 글을 근거로 든 답 1개: 질문 \(새 창\) Claude 12\/20 주.*리콜은 적지 않은 글 1개.*이 글을 근거로 든 답 1개: 질문 \(새 창\) Claude 12\/27 주/);
-  assert.match(plain(part('answers', 'how')), /12\/20 주 Claude, Gemini\(리콜 말함\) ?12\/27 주 Claude.*센 답이 없던 질문: 보조배터리 질문/);
+  assert.match(plain(part('answers', 'models')), /12\/20 주 Claude, Gemini\(리콜 말함\) ?12\/27 주 Claude.*센 답이 없던 질문: 보조배터리 질문/);
+  // 시리즈 이름으로만 말한 모델은 표에 따로 두고, 합계에 넣지 않았다고 적는다
+  assert.match(plain(part('models', 'how')), /리콜 모델 1개.*시리즈 이름으로만 나온 모델 1개.*합계에는 넣지 않았어요.*앤커 맥고.*나온 답 2개/);
   assert.match(plain(part('how')), /질문 2개에 온 답이에요.*시리즈 이름으로만 말한 답 2개는 리콜된 그 모델인지 알 수 없어 뺐어요\(앤커 맥고\)\. .*줄즈 에어2는 본체가 아니라 부속품이 대상이에요/);
   assert.match(plain(reachPage({ ...GOT, said: { total: 0, warned: 0, label: 0 } })), /지금은 셀 답이 없어요/);
 });
