@@ -147,7 +147,8 @@ footer p:first-child { padding-top: 20px; border-top: 1px solid var(--line); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (min-width: 560px) { .facts div { display: grid; grid-template-columns: 110px 1fr; } }
 button.plain { height: 44px; padding: 0; margin-right: 18px; font: 400 17px/1 var(--sans); color: inherit; background: none; text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
-.mine { margin: 0 0 36px; }
+.mine { margin: 36px 0; }
+.mine .name { color: inherit; text-decoration: underline var(--soft); }
 .mine .new { color: var(--mark); }
 .news { margin: 0 0 14px; font-size: 15px; line-height: 1.45; }
 .news a { display: block; padding: 11px 14px; border: 1px solid var(--ink); border-radius: 10px; text-decoration: none; }

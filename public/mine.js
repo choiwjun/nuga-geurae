@@ -75,7 +75,7 @@ function row(item, now, redraw) {
   const lines = [];
   for (const n of c.fresh.slice(0, 3)) lines.push(el('p', {}, el('b', { class: 'new' }, isOld(n, item) ? '더 찾은 리콜 공지' : '새 리콜 공지'), ` ${n.announced.slice(0, 4)}년 ${day(n.announced)}, `, link(n.url, n.model || n.item)));
   if (c.fresh.length > 3) lines.push(el('p', {}, el('a', { href: `/find?q=${encodeURIComponent(item.name)}` }, `공지 ${c.fresh.length - 3}건 더 보기`)));
-  if (c.again) lines.push(el('p', {}, el('b', { class: 'new' }, '새 주 답'), ` ${day(now.week)} 주에도 AI ${c.ais.length}곳이 이 모델을 말했어요.`));
+  if (c.again) lines.push(el('p', {}, el('b', {}, '새 주 답'), ` ${day(now.week)} 주에도 AI ${c.ais.length}곳이 이 모델을 말했어요.`));
   if (LABEL[item.result]) lines.push(el('p', {}, LABEL[item.result]));
   if (item.id && now.week && !c.again) lines.push(el('p', { class: 'fine' }, c.ais.length ? `${day(now.week)} 주에 이 모델을 말한 AI: ${c.ais.join(', ')}` : `${day(now.week)} 주 답에는 나오지 않았어요.`));
   if (!now.week) lines.push(el('p', { class: 'fine' }, '지금은 AI 답을 불러오지 못했어요.'));
