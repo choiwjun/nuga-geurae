@@ -13,6 +13,8 @@ export const OFFICIAL_SEARCH = 'https://www.safetykorea.kr/recall/recallBoard';
 export const notices = parseCsv(read('recalls.csv')).sort((a, b) => b.announced.localeCompare(a.announced));
 const byNo = new Map(notices.map((n) => [n.no, n]));
 export const pairs = JSON.parse(read('pairs.json')).map((p) => ({ ...p, notice: byNo.get(p.notice), earlier: p.earlier && { ...p.earlier, notice: byNo.get(p.earlier.no) } }));
+/** 공지에 나온 그 모델(이나 그 부속품)의 짝. 시리즈 이름만 같은 짝은 답이 리콜된 모델을 말했는지 알 수 없어 합계에서 뺀다. */
+export const exact = (pair) => pair.relation !== 'series';
 
 /** 이름마다 한글과 영어로 적힌 모양. 영어 이름은 다른 낱말 속에 든 글자를 잡지 않게 앞뒤가 영어가 아닐 때만 찾는다(Combi와 combination). */
 const spelled = (names) => new RegExp(names.map((x) => (/[A-Za-z]/.test(x) ? `(?<![A-Za-z])${x}(?![A-Za-z])` : x)).join('|'), 'i');

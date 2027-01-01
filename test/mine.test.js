@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/server.js';
 import { createClient } from '../src/genrank.js';
-import { changes, hasWords, headline, isOld, settle } from '../public/mine.js';
+import { changes, hasWords, headline, isOld, settle, topLine } from '../public/mine.js';
 import { noticesAbout, pairs } from '../src/recalls.js';
 import { startFake } from './fake-genrank.js';
 
@@ -61,6 +61,14 @@ test('내 물건: 새 소식은 첫 화면 맨 위 한 줄로 적고, 확인했�
   assert.equal(headline([settle(b, now)], now), '');
 });
 
+test('내 물건: 맨 위 줄은 저장한 것이 있으면 늘 있어서, 새 소식을 받는 동안에도 화면이 밀리지 않는다', () => {
+  const a = { id: 'a', name: '가', week: '2026-01-04', checked: '2026-01-05', notices: ['1', '2'] };
+  assert.deepEqual(topLine([a], undefined), ['내 물건 1개', '새 소식을 보고 있어요']);
+  assert.deepEqual(topLine([a], now), ['내 물건 1개', '새 소식은 없어요']);
+  assert.deepEqual(topLine([a], null), ['내 물건 1개', '새 소식을 못 받았어요']);
+  assert.deepEqual(topLine([{ ...a, week: '2025-12-28' }], now), ['내 물건', '가, 새 주 AI 답에 또 나왔어요']);
+});
+
 test('모델마다 고정한 공지는 늘 그 모델의 공지에 들어 있다', () => {
   for (const p of pairs) assert.ok(noticesAbout(p).includes(p.notice.no), p.id);
 });
@@ -83,9 +91,9 @@ test('첫 화면 카드: 질문과 브랜드가 GenRank로 이어지고 주와 �
   const app = await open();
   try {
     const html = await (await app.get('/')).text();
-    assert.match(html, /1\/4 주 [^<]*Claude/);
+    assert.match(html.replace(/<[^>]+>/g, ''), /\n1\/4 주 [^\n]*Claude/);
     assert.match(html, /<li><a href="https:\/\/www\.genrank\.com\/ko-kr\/q\/baby-strollers-best-strollers"/);
-    assert.match(html, /<button[^>]* data-save data-id="stokke-yoyo3"[^>]* data-week="2026-01-04"[^>]* hidden>/);
+    assert.match(html, /<button[^>]* data-save data-id="stokke-yoyo3"[^>]* data-week="2026-01-04"[^>]* disabled>/); // 처음부터 제자리에 있고, 스크립트가 켜면 누를 수 있다
     assert.match(html, /<section class="mine" id="mine"[^>]* hidden>/);
     const res = await app.get('/now.json');
     const data = await res.json();

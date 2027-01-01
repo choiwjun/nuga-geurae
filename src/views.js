@@ -2,14 +2,17 @@ import { html } from './html.js';
 import { MAX_CHARS, NUMBERED } from './pasted.js';
 import { brandPageOf, brands, kindOf, kinds } from './shelves.js';
 import { GROUP_LABEL } from './sources.js';
-import { KINDS_BY_CATEGORY, NOTICES_CHECKED_ON, OFFICIAL_SEARCH, notices, pairs, partlyRecalled, saysRecall, unitRules } from './recalls.js';
+import { KINDS_BY_CATEGORY, NOTICES_CHECKED_ON, OFFICIAL_SEARCH, exact, notices, pairs, partlyRecalled, saysRecall, unitRules } from './recalls.js';
+import { pages } from './reach.js';
 import { countAnswers } from './weeks.js';
+import { byKindLinks, countNotes, reachFigure } from './views-reach.js';
 import { STAMP, decided, isoDate, todayKst } from './check.js';
-import { GENRANK, RELATION, action, aiSays, contactBox, contactLine, countsOnly, day, fallbackNote, flightLine, flightLinks, flightNote, genrankKind, genrankName, genrankQuestion, heard, heardData, kindLink, kindName, list, lookAgain, message, modelText, noticeName, onLabel, out, receivedNote, SAMPLE_PAIR, sampleLabel, saveButton, scan, scanNote, shortDay, trySample, twins } from './parts.js';
+import { CREDIT, GENRANK, RELATION, SAMPLE_PAIR, action, aiSays, answerList, contactBox, contactLine, countsOnly, day, fallbackNote, flightLine, flightLinks, flightNote, genrankKind, genrankName, genrankQuestion, heard, heardData, kindLink, list, lookAgain, message, modelText, noticeLink, noticeName, onLabel, out, receivedNote, sampleLabel, saveButton, scan, scanNote, shortDay, together, trySample, twins, unbroken, voice, whole, wholes } from './parts.js';
 import { pickQuote, quotesByAi, sentenceAbout } from './said.js';
-import { RESULT, askMessage, lastWord, sampleTag, stamp, thing, ticket } from './views-tag.js';
+import { RESULT, askMessage, chat, lastWord, stamp, thing, ticket } from './views-tag.js';
 
 export { layout, onLabel } from './parts.js';
+export { reachPage } from './views-reach.js';
 
 const searchForm = (q = '') => html`
 <form class="search" action="/find" method="get" role="search">
@@ -28,13 +31,10 @@ const citedLine = (cited) => html`근거 글 ${cited.total}개: <span class="n">
 /** AI가 한 말은 검은 칸에, 같은 모델의 리콜 공지는 바로 아래 칸에. 옮길 말이 없으면 공지만 둔다. */
 const facing = (pair, quote, by) => html`<div class="face">
 ${quote && html`<p class="quote">“${quote.text}”<br>${by}</p>`}
-<p class="notice">${pair.problem}<br>${out(pair.notice.url, `${day(pair.notice.announced)} 리콜 공지`)}</p>
+<p class="notice">${pair.problem}<br>${noticeLink(pair.notice)}</p>
 </div>`;
 /** 그 말이 나온 답으로 가는 링크 */
 const saidIn = (a) => a && out(genrankQuestion(a.slug), `${a.ai} ${shortDay(a.week)} 주`);
-
-/** 센 답을 질문마다 모은 것. 숫자를 누구나 GenRank 원문에서 다시 셀 수 있게 주와 AI까지 적는다. */
-const answerList = (answers) => html`<ul class="answers">${[...Map.groupBy(answers, (a) => a.slug)].map(([slug, own]) => html`<li>${out(genrankQuestion(slug), own[0].text)}<br><span class="fine">${[...Map.groupBy(own, (a) => a.week)].map(([week, list]) => `${shortDay(week)} 주 ${list.map((a) => (a.warned ? `${a.ai}(리콜 말함)` : a.ai)).join(', ')}`).join(' / ')}</span></li>`)}</ul>`;
 
 /** 표의 한 줄. 접힌 줄에는 이름과 센 수만 두고, 펼치면 근거와 원문 링크가 나온다. */
 const modelRow = ({ pair, brand, ais, questions, after, cited, answers }, week, { shelf, open }) => {
@@ -67,30 +67,17 @@ function sideBySide(rows) {
   })}</ul>`;
 }
 
-/** 찾은 사실. 모두 이번에 받은 답에서 센 값이고, 0이 아니면 그 수가 그대로 나온다. */
-function counted({ now, before, said, cited, byKind, asked, week }) {
-  const seen = [...now, ...before];
-  if (!said.total) return '';
-  const span = Math.max(...seen.map((r) => r.after.weeks));
-  const steady = now.filter((r) => r.after.weeks === span && r.after.seen === span).length;
-  return html`<p class="fact">공지가 나온 뒤${span > 1 && ` 최근 ${span}주 동안`} 리콜된 모델 ${seen.length}개를 말한 AI 답 <b>${said.total}개</b> 중 리콜을 함께 말한 답은 <b>${said.warned}개</b>예요. 라벨 번호나 만든 때를 말한 답은 <b>${said.label}개</b>예요.</p>
-<p class="fine">출처: GenRank.com ${byKindLinks(byKind, (k) => k.said.total && `답 ${k.said.total}개 중 ${k.said.warned}개`)}</p>
-${countedFrom({ asked, week })}
-<details class="from"><summary>${now.length > 0 && `이번 주 모델 ${now.length}개`}${now.length > 0 && cited.total > 0 && ', '}${cited.total > 0 && `근거 글 ${cited.total}개`}</summary>
+/** 이번 주 답에 나온 모델과 그 답들이 기댄 글. 모두 이번에 받은 답에서 센 값이고, 0이 아니면 그 수가 그대로 나온다. */
+function thisWeek({ now, before, cited, byKind }) {
+  if (!now.length) return '';
+  const span = Math.max(...[...now, ...before].map((r) => r.after.weeks));
+  const steady = (rows) => rows.filter((r) => r.after.weeks === span && r.after.seen === span).length;
+  return html`<details class="from"><summary>이번 주 모델 ${now.length}개${cited.total > 0 && `, 근거 글 ${cited.total}개`}</summary>
 <ul class="counted">
-${now.length > 0 && html`<li>이번 주 답에는 <b>모델 ${now.length}개</b>가 나왔어요.${span > 1 && steady > 0 && html` 그중 <b>${steady}개</b>는 공지 뒤 최근 ${span}주 내내 나왔어요.`}<br><span class="fine">출처: GenRank.com ${byKindLinks(byKind, (k) => k.rows.length && `모델 ${k.rows.length}개${span > 1 ? ` 중 ${k.rows.filter((r) => r.after.weeks === span && r.after.seen === span).length}개` : ''}`)}</span></li>`}
-${cited.total > 0 && html`<li>AI 답은 인터넷 글에 기대요. 이번 주 답들의 <b>근거 글 ${cited.total}개</b> 중 파는 곳이나 만든 회사가 쓴 글이 <b>${cited.seller}개</b>, 수수료나 협찬을 받았다고 적은 글이 <b>${cited.commission}개</b>예요.${cited.notOpened > 0 && ` ${cited.notOpened}개는 열어 보지 못했어요.`}${cited.notChecked > 0 && ` ${cited.notChecked}개는 아직 확인하지 않았어요.`}<br><span class="fine">출처: GenRank.com ${byKindLinks(byKind, (k) => k.cited.total && `근거 글 ${k.cited.total}개`)}</span></li>`}
+<li>이번 주 답에는 <b>모델 ${now.length}개</b>가 나왔어요.${span > 1 && steady(now) > 0 && html` 그중 <b>${steady(now)}개</b>는 공지 뒤 최근 ${span}주 내내 나왔어요.`}<br><span class="fine">${CREDIT} ${byKindLinks(byKind, (k) => k.rows.length && `모델 ${k.rows.length}개${span > 1 ? ` 중 ${steady(k.rows)}개` : ''}`)}</span></li>
+${cited.total > 0 && html`<li>AI 답은 인터넷 글에 기대요. 이번 주 답들의 <b>근거 글 ${cited.total}개</b> 중 파는 곳이나 만든 회사가 쓴 글이 <b>${cited.seller}개</b>, 수수료나 협찬을 받았다고 적은 글이 <b>${cited.commission}개</b>예요.${cited.notOpened > 0 && ` ${cited.notOpened}개는 열어 보지 못했어요.`}${cited.notChecked > 0 && ` ${cited.notChecked}개는 아직 확인하지 않았어요.`}<br><span class="fine">${CREDIT} ${byKindLinks(byKind, (k) => k.cited.total && `근거 글 ${k.cited.total}개`)}</span></li>`}
 </ul></details>`;
 }
-
-/** 어디서 셌는지. 질문마다 답 원문으로, 종류마다 GenRank의 종류 화면으로 이어진다. */
-const countedFrom = ({ asked, week }) => html`<details class="from"><summary>센 질문 ${asked.length}개와 답 원문</summary>
-<p class="fine">${day(week)} 주까지의 답이에요. 답 하나는 AI 한 곳이 질문 하나에 그 주에 한 답이고, 한 답이 모델 둘을 말하면 합계에는 한 번만 넣었어요. 같은 답 어디에든 리콜, 회수, 결함, 무상 수리, 사용 중지가 있으면 리콜을 말한 답으로 셌어요.</p>
-<ul class="links">${asked.map((q) => html`<li>${out(genrankQuestion(q.slug), q.text)}</li>`)}</ul>
-</details>`;
-
-/** 합계를 GenRank 종류마다 나눈 수. 수마다 바로 옆에 그 종류 화면으로 가는 링크를 둔다. */
-const byKindLinks = (byKind, count) => byKind.filter(count).map((k, i) => html`${i > 0 && ', '}${out(genrankKind(k.key), kindName(k.key))} <span class="n">${count(k)}</span>`);
 
 const pairLinks = () => html`<ul class="links">${pairs.map((p) => html`<li><a href="/m/${p.id}">${p.name}</a> <span class="tag">${p.kind}</span></li>`)}</ul>`;
 
@@ -101,19 +88,12 @@ function partly() {
   const by = (list, key) => list.filter((r) => r.by === key).length;
   return html`<p class="fact">회사가 스스로 낸 유모차·카시트 리콜 공지 <b>${seats.all}건</b> 중 <b>${seats.some.length}건</b>은 같은 모델이라도 일부만 대상이라고 적었어요.</p>
 <p>가르는 기준은 라벨에 적힌 번호가 ${by(seats.some, '번호')}건, 날짜가 ${by(seats.some, '날짜')}건이에요. 모델 이름만 보고는 알 수 없어요.</p>
-<p class="fine">출처: ${out(OFFICIAL_SEARCH, '국가기술표준원 리콜 공지')}. 모아 둔 ${every.all}건을 하나씩 읽고 ${day(NOTICES_CHECKED_ON)}에 셌어요.</p>
-<p><a href="/about#partly">일부만 대상인 공지 ${every.some.length}건과 그 문장</a></p>
-<ul class="counted">${pairs.filter((p) => p.twoSpellings).map((p) => html`<li><b>공지끼리 번호가 다르기도 해요.</b> <a href="/m/${p.id}">${p.name}</a>의 ${p.twoSpellings.text}<br><span class="fine">${[{ name: '한국 공지', url: p.notice.url }, ...p.twoSpellings.links].map((l, i) => html`${i > 0 && ', '}${out(l.url, l.name)}`)}</span></li>`)}
-<li><b>비행기에 못 싣기도 해요.</b> 제주항공과 에어서울은 리콜 대상 보조배터리를 싣지 못하게 해요. 타기 전에 내 것이 대상인지 확인하세요. <a href="/k/power-banks">보조배터리 공지 보기</a><br>${flightLinks()}</li></ul>`;
+<p class="fine">출처: ${out(OFFICIAL_SEARCH, '국가기술표준원 리콜 공지')}. 모아 둔 ${every.all}건을 하나씩 읽고 ${day(NOTICES_CHECKED_ON)}에 셌어요. <a href="/about#partly">일부만 대상인 공지 ${every.some.length}건과 그 문장</a></p>
+${pairs.filter((p) => p.twoSpellings).map((p) => html`<details class="from"><summary>공지끼리 번호가 다르기도 해요</summary><p><a href="/m/${p.id}">${p.name}</a>의 ${p.twoSpellings.text}<br><span class="fine">${[{ name: '한국 공지', url: p.notice.url }, ...p.twoSpellings.links].map((l, i) => html`${i > 0 && ', '}${out(l.url, l.name)}`)}</span></p></details>`)}
+<details class="from"><summary>비행기에 못 싣기도 해요</summary><p>제주항공과 에어서울은 리콜 대상 보조배터리를 싣지 못하게 해요. 타기 전에 내 것이 대상인지 확인하세요. <a href="/k/power-banks">보조배터리 공지 보기</a><br>${flightLinks()}</p></details>`;
 }
 
-/** 첫 화면의 한 목소리. 이름은 왼쪽에, 센 값과 근거는 오른쪽에 둔다. */
-const voice = ({ who, id, head, body }) => html`<section class="voice" aria-labelledby="${id}">
-<div class="says"><p class="who">${who}</p><h2 id="${id}">${head}</h2></div>
-<div class="told">${body}</div>
-</section>`;
-
-export function home({ rows, now, before, said, cited, byKind, examples, week, missing, late, savedAt, receivedAt, asked, today }) {
+export function home({ rows, now, before, series, said, cited, reach, byKind, examples, week, missing, late, savedAt, receivedAt, today, base }) {
   const named = now.length + before.length;
   const unsaid = said.total > 0 && said.warned === 0;
   const sample = rows.find((r) => r.pair.id === SAMPLE_PAIR);
@@ -124,45 +104,41 @@ export function home({ rows, now, before, said, cited, byKind, examples, week, m
 <h1>중고 유모차 리콜, <span class="line">둘이 반쪽씩 확인해요</span></h1>
 </div>
 ${ticket({
-    ai: week && (sample?.answers.length ? heard(sample, week) : { name: `리콜된 모델 ${pairs.length}개`, week, said: said.total, warned: said.warned }),
+    ai: week && { ...(sample?.answers.length ? heard(sample, week) : { name: `리콜된 모델 ${rows.filter((r) => exact(r.pair)).length}개`, week, said: said.total, warned: said.warned }), swaps: true },
     big: false,
     places: 3,
     up: { digits: '238', id: 'other-half', words: html`<div class="whose"><h2>파는 사람이 그래</h2><b class="stamp">견본</b></div><p>사기 전에 읽은 반쪽</p><p><a href="/ask" data-ask>부탁 링크 만들기</a></p>` },
     down: { digits: '238', id: 'live', mark: html`<span id="mark" role="status"></span>`, words: html`<h2>라벨이 그래</h2><p>받는 날 읽은 반쪽</p>`, form: labelForm({ fills: 'live', heardOf: (pair) => heard(rows.find((r) => r.pair === pair), week) }) },
   })}
 <div class="aside">
-<p class="lead">${unsaid ? html`AI가 말하지 않은 리콜을 라벨 번호로 찾아요. 리콜된 모델을 말한 AI 답 <b>${said.total}개</b> 중 리콜을 말한 답은 <b>${said.warned}개</b>였어요.` : '먼저 파는 사람이, 받는 날 내가 라벨을 읽어요.'}</p>
-<p class="fine">확인한 물건은 '내 물건으로 저장'해 두세요. 새 리콜 공지가 나오거나 그 모델이 새 주 AI 답에 또 나오면 이 화면에 표시해요. 저장은 이 브라우저에만 남아요.</p>
+<p class="lead">${unsaid ? 'AI가 말하지 않은 리콜을 라벨 번호로 찾아요.' : '먼저 파는 사람이, 받는 날 내가 라벨을 읽어요.'}</p>
+<p class="fine">확인한 물건은 ‘내 물건으로 저장’해 두세요. 새 리콜 공지가 나오거나 그 모델이 새 주 AI 답에 또 나오면 이 화면에 표시해요. 저장은 이 브라우저에만 남아요.</p>
 ${scanNote}
+<div class="handoff"><img src="/qr.svg" width="128" height="128" alt="이 화면 주소를 담은 QR 코드" loading="lazy"><p><b>라벨은 휴대폰으로 찍어요.</b><br>카메라로 비추면 이 화면이 휴대폰에서 열려요.</p></div>
 </div>
 </div>
 <section class="mine" id="mine" aria-label="내 물건" hidden></section>
+${reachFigure({ reach, said, byKind, week, missing, late, savedAt })}
 ${voice({
     who: 'AI가 그래',
     id: 'now',
-    head: unsaid ? '리콜된 모델을 말하면서, 리콜은 말하지 않아요' : '리콜된 뒤에도 AI 답에 나온 모델',
-    body: html`${savedAt && fallbackNote(savedAt)}
+    head: '리콜된 모델을 이렇게 말했어요',
+    body: html`${!said.total && countNotes({ week, missing, late, savedAt })}
 ${named > 0
     ? html`${sideBySide([...now, ...before])}
-${counted({ now, before, said, cited, byKind, asked, week })}
+<p>대상을 가르는 라벨 번호나 만든 때를 말한 답은 ${said.total}개 중 ${said.label}개예요.</p>
+${thisWeek({ now, before, cited, byKind })}
 <p class="go"><a href="#models">어떤 모델인지 보기</a></p>
 ${!savedAt && receivedAt && receivedNote(receivedAt)}`
     : missing ? html`<p class="empty">지금은 AI 답을 불러오지 못했어요. 리콜 대상 확인은 지금도 돼요.</p>${pairLinks()}`
-      : html`<p class="empty">이번 주에는 공지와 짝이 맞는 모델을 찾지 못했어요.</p>`}
-${missing > 0 && now.length > 0 && html`<p class="note">질문 ${missing}개는 불러오지 못해 빠졌어요.</p>`}
-${late && now.length > 0 && html`<p class="note">지난 주 답 일부를 지금 불러오지 못해, 주 수는 모두 받은 주만, 답 수는 받은 답만 셌어요.</p>`}`,
+      : html`<p class="empty">이번 주에는 공지와 짝이 맞는 모델을 찾지 못했어요.</p>`}`,
   })}
 ${voice({ who: '공지가 그래', id: 'partly', head: '같은 모델이라도 일부만 대상이에요', body: partly() })}
 ${voice({
     who: '파는 사람이 그래',
     id: 'seller',
     head: '라벨은 파는 사람 집에 있어요',
-    body: html`<ol class="steps">
-<li><b>부탁해요.</b> 채팅에 글과 링크를 붙여 넣어요.</li>
-<li><b>파는 사람이 라벨을 비춰요.</b> 대상인지 그 자리에서 나오고, 확인표 반쪽이 링크로 돌아와요.</li>
-<li><b>받는 날 맞춰요.</b> 내가 라벨을 비춰 나머지 반쪽을 채워요.</li>
-</ol>
-<p class="go"><a href="/ask">부탁 링크 만들기</a><a href="${sampleTag(today)}">견본 표 열어 보기</a></p>`,
+    body: chat(sample.pair, base, today),
   })}
 ${voice({
     who: '라벨이 그래',
@@ -173,13 +149,15 @@ ${voice({
 <li><a href="/m/stokke-yoyo3?v=142AA0062239#result-stokke-yoyo3"><span class="num">142AA006223<b>9</b></span> <b class="stamp ok">대상 범위 밖</b></a></li>
 </ul>
 <p>스토케 요요3 공지는 AA 뒤의 숫자가 0062239보다 작은 제품만 대상으로 적었어요. 그래서 네 목소리 중 마지막은 손에 든 라벨이에요.</p>
-<p class="fine">${out(pairs[0].notice.url, `${day(pairs[0].notice.announced)} 리콜 공지`)}</p>`,
+<p class="fine">${noticeLink(pairs[0].notice)}</p>`,
   })}
-${named > 0 && html`<section class="voice" aria-labelledby="models">
-<div class="says"><h2 id="models">AI 답에 나온 리콜 모델 ${named}개</h2></div>
+${named + series.length > 0 && html`<section class="voice" aria-labelledby="models">
+<div class="says"><h2 id="models">AI 답에 나온 리콜 모델 ${named + series.length}개</h2></div>
 <div class="told">
 ${now.length > 0 && html`<h3>이번 주 답에 나온 모델 ${now.length}개</h3>${modelList(now, week)}`}
-${before.length > 0 && html`<h3>지난 세 주에 나온 모델 ${before.length}개</h3>${modelList(before, week)}`}
+${before.length > 0 && html`<details class="from"><summary>지난 세 주에 나온 모델 ${before.length}개</summary>${modelList(before, week)}</details>`}
+${series.length > 0 && html`<details class="from"><summary>시리즈 이름으로만 나온 모델 ${series.length}개</summary>
+<p class="fine">리콜된 것은 그중 일부 모델이에요. AI는 시리즈 이름만 말해, 위의 합계에는 넣지 않았어요.</p>${modelList(series, week)}</details>`}
 <p class="fine">이름을 누르면 근거 글과 GenRank의 답 원문이 나와요. 근거 글은 답 전체에 붙은 것이라 이 모델 얘기가 없는 글도 있어요.</p>
 </div>
 </section>`}
@@ -187,10 +165,8 @@ ${before.length > 0 && html`<h3>지난 세 주에 나온 모델 ${before.length}
 <div class="says"><h2 id="shelves">다른 물건 찾기</h2></div>
 <div class="told">
 ${searchForm()}
-<nav class="examples" aria-label="바로 보기">${examples.map((e) => html`<a href="/q/${e.slug}">${e.label}</a>`)}</nav>
-<h3>종류와 브랜드로 보기</h3>
-<nav class="examples" aria-label="물건 종류">${kinds.map((k) => html`<a href="/k/${k.slug}">${k.name}</a>`)}</nav>
-<nav class="examples" aria-label="브랜드">${brands.map((b) => html`<a href="/b/${b.slug}">${b.name}</a>`)}</nav>
+<nav class="examples" aria-label="바로 보기">${kinds.map((k) => html`<a href="/k/${k.slug}">${k.name}</a>`)}${examples.filter((e) => !kinds.some((k) => k.name === e.label)).map((e) => html`<a href="/q/${e.slug}">${e.label}</a>`)}</nav>
+<details class="from"><summary>브랜드로 찾기</summary><nav class="examples" aria-label="브랜드">${brands.map((b) => html`<a href="/b/${b.slug}">${b.name}</a>`)}</nav></details>
 <p class="or">AI에게 따로 받은 답이 있나요? <a href="/read">그 답에서 리콜 공지 찾기</a></p>
 </div>
 </section>
@@ -209,7 +185,7 @@ const noticeList = (all) => html`<ul class="notices">${all.slice(0, NOTICES_SHOW
 ${all.length > NOTICES_SHOWN && html`<details><summary>나머지 ${all.length - NOTICES_SHOWN}건</summary><ul class="notices">${all.slice(NOTICES_SHOWN).map(noticeItem)}</ul></details>`}`;
 
 /** 이름만 비슷한 모델. 공지에 그 이름이 없다고만 하고, 안전하다고 하지 않는다. */
-const similarList = (similar) => html`<ul class="plain">${similar.map((s) => html`<li><b>${s.name}</b>${s.ais && ` (${list(s.ais)})`}. 리콜 공지는 <a href="/m/${s.pair.id}">${s.pair.name}</a>에 대한 것이고, 공지에 이 이름은 없어요.</li>`)}</ul>`;
+const similarList = (similar) => html`<ul class="plain">${similar.map((s) => html`<li><b>${s.name}</b>${s.ais && html` (${wholes(s.ais)})`}. 리콜 공지는 <a href="/m/${s.pair.id}">${s.pair.name}</a>에 대한 것이고, 공지에 이 이름은 없어요.</li>`)}</ul>`;
 
 export function findPage({ q, found }) {
   const { models, similar, thing, instead, notices: hits, known, questions, categories, near, failed } = found;
@@ -340,8 +316,8 @@ ${message(`fixed-${pair.id}`, fixedMessage(pair, value, result))}</details>`}
 ${checkForm(pair, { action: `/m/${pair.id}`, value })}
 </section>`;
 
-const askBox = (pair) => html`<p class="message" id="ask-${pair.id}">${pair.ask}</p>
-<button class="second" type="button" data-copy="ask-${pair.id}" hidden>문장 복사</button>`;
+const askBox = (pair) => html`<p class="message" id="ask-${pair.id}">${unbroken(pair.ask)}</p>
+<button class="second" type="button" data-copy="ask-${pair.id}" disabled>문장 복사</button>`;
 
 /** '공지 뒤에도'는 견준 주가 모두 공지한 날 다음일 때만 쓴다 */
 function seenWeeks(pair, trend) {
@@ -354,7 +330,7 @@ function seenWeeks(pair, trend) {
 
 const nameLinks = (names) => names.map((n, i) => html`${i > 0 && ', '}${out(genrankName(n.slug), n.name)}`);
 const NAMES_SHOWN = 8;
-const nameLine = (label, names) => names.length > 0 && html`<p><b>${label} ${names.length}개</b><br>${nameLinks(names.slice(0, NAMES_SHOWN))}${names.length > NAMES_SHOWN && ` 외 ${names.length - NAMES_SHOWN}개`}</p>`;
+const nameLine = (label, names) => names.length > 0 && html`<p><b>${label} ${names.length}개</b><br>${nameLinks(names.slice(0, NAMES_SHOWN))}${names.length > NAMES_SHOWN && html` ${whole(`외 ${names.length - NAMES_SHOWN}개`)}`}</p>`;
 
 /** 지난 주 답과 견주기: 리콜 모델이 주마다 몇 곳의 답에 나왔나, 줄곧 나온 이름과 이번 주에 새로 나온 이름 */
 function trendSection({ trend, missing }, slug) {
@@ -363,7 +339,7 @@ function trendSection({ trend, missing }, slug) {
   const { weeks, models, steady, fresh } = trend;
   return html`<section>
 <h2>최근 ${weeks.length}주 답과 견주기</h2>
-<p class="fine">AI 답은 주마다 달라질 수 있어요. 이번 주에도 물은 AI의 답만 견줬어요. ${out(genrankQuestion(slug), '출처: GenRank.com')}</p>
+<p class="fine">AI 답은 주마다 달라질 수 있어요. 이번 주에도 물은 AI의 답만 견줬어요. ${out(genrankQuestion(slug), CREDIT)}</p>
 ${models.length > 0 && html`<table><caption>리콜 공지가 있는 모델을 말한 AI 수</caption>
 <thead><tr><th scope="col">모델</th>${weeks.map((w) => html`<th scope="col">${shortDay(w.week)}</th>`)}</tr></thead>
 <tbody>${models.map((m) => html`<tr><th scope="row"><a href="/m/${m.pair.id}">${m.pair.name}</a></th>${m.ais.map((ais) => html`<td>${ais.length ? `${ais.length}곳` : html`<span aria-hidden="true">–</span><span class="sr">없음</span>`}</td>`)}</tr>`)}</tbody>
@@ -382,11 +358,11 @@ function recalledItem({ pair, ais, says, brand, answers }, { slug, week }, check
 <li class="model" id="${pair.id}">
 <h3 class="name">${pair.name}</h3>${RELATION[pair.relation] && html`<span class="tag">${RELATION[pair.relation]}</span>`}
 ${aiSays(heard({ pair, answers }, week, { short: false, at: genrankQuestion(slug) }), 'h4')}
-<div class="gov"><h4>공지가 그래</h4><p>${out(pair.notice.url, `${day(pair.notice.announced)} 리콜 공지`)}</p>
+<div class="gov"><h4>공지가 그래</h4><p>${noticeLink(pair.notice)}</p>
 <p class="what">${pair.problem}</p>
-${pair.earlier && html`<p class="what">${pair.earlier.problem}</p><p>${out(pair.earlier.notice.url, `${day(pair.earlier.notice.announced)} 앞선 공지`)}</p>`}
+${pair.earlier && html`<p class="what">${pair.earlier.problem}</p><p>${noticeLink(pair.earlier.notice, '앞선 공지')}</p>`}
 </div>
-<p>${list(ais)}의 답에 이 이름이 나왔어요.${seenWeeks(pair, trend)}</p>
+<p>${wholes(ais)}의 답에 이 이름이 나왔어요.${seenWeeks(pair, trend)}</p>
 <details ${(open || mine) && 'open'}><summary class="do">내 물건이 대상인지 확인하기</summary>
 <p class="fine">대상: ${pair.target}</p>
 ${checkBox(pair, { action: `/q/${slug}`, hidden: true, ...mine })}
@@ -412,8 +388,8 @@ export function questionPage({ a, fallback, savedAt, checked, past }) {
   const rest = a.ais.filter((x) => !saying.has(x.model_id));
   return html`
 <p class="crumb"><a href="/">처음</a></p>
-<h1>${a.text}</h1>
-<p class="fine">AI ${a.asked}곳에 ${day(a.week)} 주에 물은 답이에요. ${out(genrankQuestion(a.slug), '출처: GenRank.com에서 이 질문 보기')}${a.category && html`<br>${out(genrankKind(a.category), a.kinds.length ? `GenRank.com에서 ${a.kinds.join('·')} 종류 보기` : 'GenRank.com에서 이 물건 종류 보기')}`}</p>
+<h1>${together(a.text)}</h1>
+<p class="fine">AI ${a.asked}곳에 ${day(a.week)} 주에 물은 답이에요. ${out(genrankQuestion(a.slug), html`${whole('출처: GenRank.com에서')} 이 질문 보기`)}${a.category && html`<br>${out(genrankKind(a.category), a.kinds.length ? html`GenRank.com에서 ${whole(a.kinds.join('·'))} 종류 보기` : 'GenRank.com에서 이 물건 종류 보기')}`}</p>
 ${fallback && fallbackNote(savedAt)}
 ${!a.active && html`<p class="note">GenRank가 더는 묻지 않는 질문이라 마지막으로 잰 답이에요.</p>`}
 <section>
@@ -434,7 +410,7 @@ const pastedItem = (pair, quote, said, week) => html`
 <li class="model">
 <h3 class="name">${pair.name}</h3>${RELATION[pair.relation] && html`<span class="tag">${RELATION[pair.relation]}</span>`}
 ${facing(pair, quote, html`<span class="fine">붙여 넣은 답</span>`)}
-${said && html`<p>GenRank가 ${day(week)} 주에 물었을 때는 ${list(said.ais)}도 이 이름을 말했어요. <span class="fine"><a href="/q/${said.questions[0].slug}">그 답 보기</a>, ${out(genrankQuestion(said.questions[0].slug), '출처: GenRank.com')}</span></p>`}
+${said && html`<p>GenRank가 ${day(week)} 주에 물었을 때는 ${wholes(said.ais)}도 이 이름을 말했어요. <span class="fine"><a href="/q/${said.questions[0].slug}">그 답 보기</a>, ${out(genrankQuestion(said.questions[0].slug), CREDIT)}</span></p>`}
 <p class="fine">대상: ${pair.target}</p>
 ${checkBox(pair, { action: `/m/${pair.id}` })}
 <details><summary>판매자에게 물어볼 말</summary>${askBox(pair)}</details>
@@ -492,13 +468,13 @@ ${near.length > 0 && html`${count + shaped.length > 0 && html`<h3>번호가 비�
 /** 어떤 물건이든 번호로 찾는 칸. 첫 화면과 라벨 화면이 함께 쓴다. fills는 적는 대로 채울 표의 자리, heardOf는 고르면 표의 띠에 옮길 수다. */
 const labelForm = ({ pair, value, fills, heardOf }) => html`<form class="label-form" action="/label" method="get">
 ${scan(fills && trySample)}
-<label for="v">라벨에 적힌 번호</label>
+<label for="v">${pair && onLabel(pair) ? pair.check.label : '라벨에 적힌 번호'}</label>
 <div class="row"><input id="v" name="v" value="${value ?? ''}" maxlength="60" required autocomplete="off" autocapitalize="characters" placeholder="예: ${(pair ?? pairs[0]).check.example}"${fills && html` data-fills="${fills}" data-places="3"`}><button type="submit">대상인지 보기</button></div>
 ${fills && html`<p class="fine" id="why"></p>
 `}<label for="m">어떤 물건인가요?</label>
 <select id="m" name="m">
 <option value="">잘 모르거나 목록에 없어요</option>
-${pairs.filter(onLabel).map((p) => html`<option value="${p.id}"${p === pair && ' selected'}${heardOf && heardData(heardOf(p))}>${p.name}: ${p.check.label}</option>`)}
+${pairs.filter(onLabel).map((p) => html`<option value="${p.id}"${p === pair && ' selected'}${heardOf && heardData(heardOf(p))}>${p.name}</option>`)}
 </select>
 </form>`;
 
@@ -512,13 +488,13 @@ ${labelForm({ pair, value })}
 ${scanNote}
 ${sampleLabel('견본 라벨로 먼저 해 보기')}
 <p class="fine">모아 둔 공지 ${notices.length}건 중 ${NUMBERED}건은 라벨의 모델 번호나 인증번호로 찾을 수 있어요. 나머지는 공지에 번호가 없어요.</p>
-<p class="fine">읽은 번호는 누르기 전에 라벨과 한 글자씩 견줘 보세요. 적은 번호는 저장하지 않아요. <a href="/label/NOTICE.txt">글자 읽는 프로그램 출처와 허가 조건</a></p>`;
+<p class="fine">읽은 번호는 누르기 전에 라벨과 한 글자씩 견줘 보세요. 적은 번호는 저장하지 않아요. <a href="/label/NOTICE.txt">글자 읽는 프로그램 출처와 ${whole('허가 조건')}</a></p>`;
 }
 
 /** 센 답이 있는 GenRank 종류 화면. 이번 주에 나온 답이 없으면 첫 화면으로 간다. */
 const shelfSource = (rows) => {
   const keys = [...new Set(rows.flatMap((r) => r.answers.map((a) => a.category)).filter((k) => KINDS_BY_CATEGORY[k]))];
-  return keys.length ? keys.map((k, i) => html`${i > 0 && ', '}${kindLink(k)}`) : out(GENRANK, '출처: GenRank.com');
+  return keys.length ? keys.map((k, i) => html`${i > 0 && ', '}${kindLink(k)}`) : out(GENRANK, CREDIT);
 };
 
 /** 브랜드와 종류 화면의 모델 목록. 첫 화면과 같은 카드라 숫자도 같다. */
@@ -541,7 +517,7 @@ ${shelfModels({ rows, week, ...state })}
 </section>
 ${said.length > 0 && html`<section>
 <h2>이번 주에 ${brand.name} 이름이 나온 답</h2>
-<ul class="links">${said.map((q) => html`<li><a href="/q/${q.slug}">${q.text}</a><br><span class="fine">${list(q.ais)}. ${out(genrankQuestion(q.slug), '출처: GenRank.com')}</span></li>`)}</ul>
+<ul class="links">${said.map((q) => html`<li><a href="/q/${q.slug}">${q.text}</a><br><span class="fine">${wholes(q.ais)}. ${out(genrankQuestion(q.slug), CREDIT)}</span></li>`)}</ul>
 ${genrank && html`<p class="fine">${out(genrankName(genrank.slug), `GenRank.com에서 ${genrank.name} 보기`)}</p>`}
 </section>`}
 <section>
@@ -552,13 +528,15 @@ ${genrank && html`<p class="fine">${out(genrankName(genrank.slug), `GenRank.com�
 }
 
 export function kindPage({ kind, rows, questions, category, brands: own, week, ...state }) {
+  const elsewhere = pairs.filter((p) => p.kind === kind.name && !kind.pairs.includes(p)); // 공지가 다른 종류로 나온 모델
   return html`
 <p class="crumb"><a href="/">처음</a></p>
-<h1>리콜 공지가 있는 ${kind.name}, <span class="line">AI 답에는 몇 주나 나왔나?</span></h1>
+<h1>리콜 ${together('공지가 있는')} ${whole(`${kind.name},`)} <span class="line">AI 답에는 몇 주나 나왔나?</span></h1>
 <p class="lead">AI 답에 나온 ${kind.name} 모델을 정부 리콜 공지와 맞춰 보고, 그 답이 근거로 든 글을 누가 썼는지 셌어요.</p>
 <section class="first">
 <h2>AI 답과 짝이 맞는 모델 ${rows.length}개</h2>
 ${shelfModels({ rows, week, ...state })}
+${elsewhere.map((p) => html`<p class="fine"><a href="/m/${p.id}">${p.name}</a>는 ${p.part}만 대상이라 <a href="/k/${kindOf(p).slug}">${kindOf(p).name}</a>에 있어요.</p>`)}
 <nav class="examples" aria-label="브랜드">${own.map((b) => html`<a href="/b/${b.slug}">${b.name}</a>`)}</nav>
 </section>
 ${questions.length > 0 && html`<section>
@@ -579,7 +557,7 @@ export function modelPage({ pair, row, brand, kind, value, result, week, savedAt
   const said = row.ais.length > 0 && row, quotes = quotesByAi(row.answers), done = decided(result);
   return html`
 <p class="crumb"><a href="/">처음</a> › <a href="/k/${kind.slug}">${kind.name}</a> › <a href="/b/${brand.slug}">${brand.name}</a></p>
-<h1>${done ? html`${thing(pair)}, <span class="line">${RESULT[result].said}</span>` : pair.part ? `${pair.name}의 ${pair.part}, 리콜 대상일까?` : `${pair.name}, 내 것도 리콜 대상일까?`}</h1>
+<h1>${done ? html`${thing(pair)}, <span class="line">${RESULT[result].said}</span>` : html`${thing(pair)}, <span class="line">${pair.part ? '리콜 대상일까?' : '내 것도 리콜 대상일까?'}</span>`}</h1>
 <p class="lead">${result === 'outside' && '공지에 적힌 문제: '}${pair.problem}</p>
 <div class="split">
 <div class="side">
@@ -590,7 +568,7 @@ ${checkBox(pair, { action: `/m/${pair.id}`, value, result })}
 <p class="save">${saveButton({ pair, week, result })}</p>
 </section>
 <section id="ask">
-<h2>사기 전이면, 파는 사람에게 부탁하기</h2>
+<h2>사기 전이면, ${whole('파는 사람에게')} 부탁하기</h2>
 <p class="fine">${pair.check ? '파는 사람이 링크에서 읽으면 대상인지와 확인표 반쪽이 링크로 돌아와요. 받는 날 나머지 반쪽을 맞춰요.' : '중고 거래나 매장 문의에 그대로 붙여 넣을 수 있어요.'}</p>
 ${message(`ask-${pair.id}`, askMessage(pair, base), { send: '부탁 보내기', copy: pair.check ? '글과 링크 복사' : '문장 복사' })}
 </section>`}
@@ -609,14 +587,15 @@ ${pair.earlier && html`<div><dt>앞선 공지</dt><dd>${out(pair.earlier.notice.
 </dl>
 </section>
 <section>
-<h2>이번 주에 이 이름을 말한 AI</h2>
+<h2>이 이름이 나온 AI 답</h2>
 ${savedAt && fallbackNote(savedAt)}
 ${afterNotice(row.after) && html`<p><b>${afterNotice(row.after)}</b>${said && html`<br>${citedLine(row.cited)}`}</p>`}
 ${row.answers.length > 0 && html`<p>공지가 나온 뒤 이 이름이 나온 답 <b>${row.answers.length}개</b> 중 리콜을 함께 말한 답은 <b>${row.answers.filter((a) => a.warned).length}개</b>예요. <span class="fine">${kindLink(row.answers[0].category)}</span></p>
 ${quotes.length > 0 && html`<ul class="quotes one">${quotes.map((a) => html`<li class="face"><p class="quote">“${a.quote.text}”<br>${saidIn(a)}</p></li>`)}</ul>
 <p class="fine">답에서 이 모델을 두고 한 문장을 하나씩 그대로 옮겼어요. <a href="/about#quotes">문장을 고르는 방법</a></p>`}
 <details><summary>센 답 ${row.answers.length}개의 원문</summary>${answerList(row.answers)}</details>`}
-${said ? html`<ul class="links">${said.questions.map((x) => html`<li><a href="/q/${x.slug}">${x.text}</a><br><span class="fine">${list(x.ais)}. ${out(genrankQuestion(x.slug), '출처: GenRank.com')}</span></li>`)}</ul>
+${said ? html`<h3>이번 주에 이 이름이 나온 질문</h3>
+<ul class="links">${said.questions.map((x) => html`<li><a href="/q/${x.slug}">${x.text}</a><br><span class="fine">${wholes(x.ais)}. ${out(genrankQuestion(x.slug), CREDIT)}</span></li>`)}</ul>
 <p class="fine">GenRank.com에서 ${said.brand && html`${out(genrankName(said.brand.slug), `${said.brand.name} 보기`)}, `}${out(genrankKind(said.category), `${pair.kind} 종류 보기`)}</p>
 <p class="fine">${week && `${day(week)} 주에 잰 답이에요. `}AI가 리콜 대상인 물건을 콕 집어 권했다는 뜻은 아니에요. 같은 이름의 모델에 공지가 있다는 뜻이에요.</p>` : html`<p class="empty">${week ? '이번 주에 본 질문에서는 이 이름을 말한 AI를 찾지 못했어요.' : '지금은 AI 답을 불러오지 못했어요. 위의 리콜 대상 확인은 그대로 쓸 수 있어요.'}</p>`}
 ${pair.lookalikes.length > 0 && html`<p class="fine">이름이 비슷하지만 이 공지에는 없는 모델: ${pair.lookalikes.map((l) => l.name).join(', ')}</p>`}
@@ -628,29 +607,37 @@ ${pair.lookalikes.length > 0 && html`<p class="fine">이름이 비슷하지만 �
 
 export function about() {
   const kinds = Object.entries(Object.groupBy(notices, (n) => n.kind)).map(([name, l]) => [name, l.length]).sort((a, b) => b[1] - a[1]);
-  const { some } = partlyRecalled(), own = partlyRecalled(byCompany);
+  const { some } = partlyRecalled(), own = partlyRecalled(byCompany), opened = pages.filter((p) => p.opened).length;
   return html`
 <h1>방법과 자료</h1>
 <h2>확인표</h2>
 <p>궁금한 사람은 사는 사람인데 라벨은 파는 사람 집에 있어요. 그래서 번호 하나를 가로로 갈라, 위쪽 반은 파는 사람이 사기 전에, 아래쪽 반은 사는 사람이 받는 날 채워요.</p>
 <ul class="plain">
-<li>표의 첫 줄 'AI가 그래'는 그 모델을 말한 AI 답의 수와 그중 리콜을 말한 답의 수예요. 화면을 열 때마다 GenRank API가 준 답에서 세요. 답을 못 불러오면 그 줄만 빠지고, 라벨 확인은 그대로 돼요.</li>
-<li id="quotes">따옴표 안의 글은 AI 답에서 그 모델을 두고 한 문장을 받은 그대로 옮긴 것이에요. 별표와 주석 번호만 뺐어요. 다른 모델과 묶어 한 말, '안전'이나 '리콜'이 들어간 문장, 90자가 넘는 문장은 한 줄만 떼면 뜻이 달라질 수 있어 옮기지 않아요. 답 전체는 옆의 링크로 GenRank.com에서 볼 수 있어요.</li>
+<li>표의 첫 줄 ‘AI가 그래’는 그 모델을 말한 AI 답의 수와 그중 리콜을 말한 답의 수예요. 화면을 열 때마다 GenRank API가 준 답에서 세요. 답을 못 불러오면 그 줄만 빠지고, 라벨 확인은 그대로 돼요.</li>
+<li id="quotes">따옴표 안의 글은 AI 답에서 그 모델을 두고 한 문장을 받은 그대로 옮긴 것이에요. 별표와 주석 번호만 뺐어요. 다른 모델과 묶어 한 말, ‘안전’이나 ‘리콜’이 들어간 문장, 90자가 넘는 문장은 한 줄만 떼면 뜻이 달라질 수 있어 옮기지 않아요. 답 전체는 옆의 링크로 GenRank.com에서 볼 수 있어요.</li>
 <li>링크에는 번호의 끝 세 자리, 대상인지 여부, 확인한 날만 들어가요. 파는 사람이 고르면 교환이나 수리를 받았는지도 들어가요. 물건마다 다른 번호가 아닌 인증번호, 모델 번호, 산 날짜는 그대로 적어요.</li>
 <li>받은 표는 서버에 저장하지 않아요. 채팅에 보이는 미리보기 그림도 링크에 든 끝자리로 그때그때 그려요.</li>
 <li>링크는 누구나 고칠 수 있어서 저희가 결과를 보증하지 않아요. 그래서 받는 날 실물 라벨을 한 번 더 읽고, 그 값을 마지막 답으로 봐요.</li>
-<li>끝자리가 같으면 '번호가 이어졌어요'라고만 해요. 같은 물건이라고 하지는 않아요.</li>
+<li>끝자리가 같으면 ‘번호가 이어졌어요’라고만 해요. 같은 물건이라고 하지는 않아요.</li>
 </ul>
 <h2>무엇을 어떻게 맞춰 보나요</h2>
 <ul class="plain">
 <li>AI 답은 GenRank 공개 API에서 받아요. GenRank는 매주 AI 여섯 곳에 같은 질문을 하고 답과 인용한 글을 공개해요.</li>
 <li>답에 나온 모델 이름을 리콜 공지와 견줘요. 짝 ${pairs.length}개는 공지 원문과 하나씩 대조해 고정한 목록이고, 이름만 비슷한 모델은 따로 적어요.</li>
-<li>'리콜을 말한 답'은 그 모델 이름이 나온 답 어디에든 리콜, 회수, 결함, 무상 수리, 사용 중지라는 말이 있으면 세요. 공지가 나온 날 뒤에 시작한 주의 답만 보고, 센 답은 모델마다 GenRank 원문으로 이어져요. '라벨 번호나 만든 때를 말한 답'도 같은 방법으로 일련번호, 인증번호, 라벨, 제조일자 같은 말이 있으면 세요.</li>
+<li>‘리콜을 말한 답’은 그 모델 이름이 나온 답 어디에든 리콜, 회수, 결함, 무상 수리, 사용 중지라는 말이 있으면 세요. 공지가 나온 날 뒤에 시작한 주의 답만 보고, 센 답은 모델마다 GenRank 원문으로 이어져요. ‘라벨 번호나 만든 때를 말한 답’도 같은 방법으로 일련번호, 인증번호, 라벨, 제조일자 같은 말이 있으면 세요.</li>
 <li>붙여 넣은 답도 같은 규칙으로 읽어요. 글은 그 자리에서 계산에만 쓰고 저장하지 않아요. 모델 번호나 인증번호가 글자까지 같은 공지는 따로 보여 주고, 같은 제품이라고 단정하지 않아요.</li>
-<li>라벨 번호 확인은 공지에 적힌 대상 범위를 그대로 계산한 것이에요. '대상 범위 밖'은 번호가 라벨에 찍히는 모양을 다 갖췄을 때만 말해요. B와 8, O와 0처럼 닮은 글자만 다르면 답을 내지 않고 라벨을 다시 보라고 해요. 적은 값은 저장하지 않아요.</li>
-<li>'내 물건으로 저장'은 이 브라우저에만 남아요. 모델 이름, 저장한 때의 주와 공지 번호, 확인 결과만 두고, 적은 번호는 두지 않아요. 무엇을 저장했는지 서버에 보내지 않아요.</li>
+<li>라벨 번호 확인은 공지에 적힌 대상 범위를 그대로 계산한 것이에요. ‘대상 범위 밖’은 번호가 라벨에 찍히는 모양을 다 갖췄을 때만 말해요. B와 8, O와 0처럼 닮은 글자만 다르면 답을 내지 않고 라벨을 다시 보라고 해요. 적은 값은 저장하지 않아요.</li>
+<li>‘내 물건으로 저장’은 이 브라우저에만 남아요. 모델 이름, 저장한 때의 주와 공지 번호, 확인 결과만 두고, 적은 번호는 두지 않아요. 무엇을 저장했는지 서버에 보내지 않아요.</li>
 <li>라벨 사진은 이 기기 밖으로 나가지 않아요. 글자 읽는 프로그램(PaddleOCR의 공개 글자 모델)을 브라우저가 받아 그 안에서 읽어요. 읽은 번호로 바로 판정하지 않아요. 사진과 견줘 본 뒤 번호를 직접 골라야 확인해요.</li>
 <li>화면을 만들 때 AI에게 묻지 않아요. 맞춰 보기와 판정은 정해 둔 규칙으로만 계산해요.</li>
+</ul>
+<h2 id="reach">리콜 소식이 어디까지 왔는지 세는 방법</h2>
+<ul class="plain">
+<li>첫 화면의 그림은 리콜 공지에 나온 모델을 말한 네 주 답과, 그 답들이 근거로 든 글을 세요. 답은 화면을 열 때마다 새로 세고, 글은 하나씩 열어 읽고 적은 표에서 세요.</li>
+<li>표에는 글 ${pages.length}개가 있어요. ${opened}개는 모델 이름과 리콜 얘기가 있는지 읽었고, ${pages.length - opened}개는 robots.txt가 막았거나 열리지 않아 그 까닭만 적었어요. 프로그램이 이름과 낱말이 든 줄을 찾고, 그 줄을 하나씩 읽고 정했어요.</li>
+<li>공지보다 먼저 쓴 글이 리콜을 안 적은 것은 당연해서 빼요. 쓴 날과 고친 날이 다르면 늦은 날로 보고, 날짜를 모르는 글도 빼요.</li>
+<li>‘${list(pairs.filter((p) => !exact(p)).map((p) => p.name))}’처럼 시리즈 이름으로만 말한 답은 리콜된 그 모델인지 알 수 없어 합계에 넣지 않아요.</li>
+<li>답과 근거 글이 이어졌다는 것은 GenRank가 준 인용 주소로 알아요. AI가 그 글의 어느 부분을 언제 읽었는지는 알 수 없어요.</li>
 </ul>
 <h2>리콜 공지</h2>
 <p>${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}의 국내 리콜 공지 ${notices.length}건이에요. ${kinds.map(([name, n]) => `${name} ${n}건`).join(', ')}이에요. 공개된 공지 목록과 상세 화면에서 옮겼고, ${day(NOTICES_CHECKED_ON)}에 원문과 다시 견줬어요. 견주는 검사 프로그램도 저장소에 함께 두었어요. 다른 물건은 공식 검색에서 찾아보세요.</p>
@@ -661,7 +648,7 @@ export function about() {
 <p>근거 글은 AI가 답에 붙인 인용 주소예요. 답 전체에 붙어 있어서 어느 모델의 근거인지까지는 알 수 없어요.</p>
 <ul class="plain">
 <li><b>${STATUS.seller}</b>: 쇼핑몰이거나 제조사 사이트예요.</li>
-<li><b>${STATUS.commission}</b>: 글 안의 수수료·협찬 안내 문장을 찾아 그대로 옮겼어요. 그 글이 틀렸다는 뜻은 아니에요.</li>
+<li><b>${STATUS.commission}</b>: 글 안의 ${whole('수수료·협찬')} 안내 문장을 찾아 그대로 옮겼어요. 그 글이 틀렸다는 뜻은 아니에요.</li>
 <li><b>${STATUS.checked_none}</b>: 열어 봤지만 안내 문장을 찾지 못했어요. 그림 속 글자는 읽지 않았고, 광고가 아니라는 뜻도 아니에요.</li>
 <li><b>${STATUS.not_opened}</b>: robots.txt가 막았거나, 사이트가 접속을 거절했거나, 열었는데 본문이 오지 않았어요. 까닭을 글 옆에 적었어요. 돌아가는 길은 찾지 않았어요.</li>
 <li><b>${STATUS.not_checked}</b>: 아직 열어 보지 않았어요.</li>
@@ -669,7 +656,7 @@ export function about() {
 <p>글은 사이트의 robots.txt가 막지 않은 곳만 열었고, 본문은 저장하지 않았어요. 안내 문장 한 줄과 확인한 날짜만 남겼어요.</p>
 <h2>한계</h2>
 <ul class="plain">
-<li>라벨 글자는 틀리게 읽을 때가 있어요. 공개된 라벨 사진 10장에서 모델·일련번호·날짜를 모두 맞게 읽은 것은 8장이었어요. 서버의 Chrome으로 쟀고, 실제 휴대폰에서는 재지 못했어요.</li>
+<li>라벨 글자는 틀리게 읽을 때가 있어요. 공개된 라벨 사진 10장에서 모델·일련번호·날짜를 모두 맞게 읽은 것은 8장이었어요. 서버의 Chrome과 사파리 엔진에서 똑같이 8장이었고, 실제 휴대폰에서는 재지 못했어요.</li>
 <li>AI 답은 물을 때마다 달라질 수 있어요. 여기 답은 GenRank가 그 주에 잰 것이고, 질문 화면에서 최근 4주를 견줘 볼 수 있어요.</li>
 <li>새 공지가 나와도 목록을 다시 모으기 전에는 보이지 않아요.</li>
 <li>공지 글의 번호가 실물과 다를 때도 있어요. 줄즈 에어2 어댑터 공지는 글에 NLL311-, 모델명 칸에 NL311이라고 적었고, 영국·아일랜드·캐나다 공지는 모두 NL311이에요. <a href="/m/joolz-aer2-adapter">그 공지와 다른 나라 공지 보기</a></li>

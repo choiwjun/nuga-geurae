@@ -5,11 +5,13 @@ import { brandOf, readAnswer, recalledAcross, saidBrand } from './answer.js';
 import { checkItem, decided, todayKst } from './check.js';
 import { find } from './find.js';
 import { MAX_CHARS, SAMPLE, noticesWithCode, readPasted } from './pasted.js';
-import { KINDS_BY_CATEGORY, NOTICES_CHECKED_ON, notices, noticesAbout, pairs } from './recalls.js';
+import { KINDS_BY_CATEGORY, NOTICES_CHECKED_ON, exact, notices, noticesAbout, pairs } from './recalls.js';
+import { reach } from './reach.js';
 import { brandPageOf, brands, kinds, kindOf } from './shelves.js';
 import { countSources } from './sources.js';
 import { answersAfterNotice, answersNaming, compareWeeks, countAnswers, weeksAfterNotice, weeksBefore } from './weeks.js';
-import { halfPicture } from './preview.js';
+import { halfPicture, reachPicture } from './preview.js';
+import { qrSvg } from './qr.js';
 import { makeTag, readTag } from './tag.js';
 import * as tagView from './views-tag.js';
 import { SAMPLE_PAIR, heard } from './parts.js';
@@ -19,14 +21,14 @@ const questions = JSON.parse(await readFile(new URL('../data/questions.json', im
 const SLUG = /^[a-z0-9-]{1,120}$/;
 /** 사이트맵에 넣고 미리보기 그림을 따로 만든 질문 */
 const listed = new Set([...questions.examples.map((e) => e.slug), ...questions.watch]);
-const FILES = { '/style.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/mine.js': 'text/javascript; charset=utf-8', '/icon.svg': 'image/svg+xml' };
-for (const name of ['home', 'question', ...[...listed].map((s) => `q-${s}`), ...pairs.map((p) => p.id), ...brands.map((b) => `b-${b.slug}`), ...kinds.map((k) => k.slug), 'label', 'ask', 'tag', 'read', 'about']) FILES[`/og/${name}.png`] = 'image/png';
+const FILES = { '/style.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/mine.js': 'text/javascript; charset=utf-8', '/icon.svg': 'image/svg+xml', '/icon-180.png': 'image/png', '/icon-512.png': 'image/png', '/site.webmanifest': 'application/manifest+json; charset=utf-8' };
+for (const name of ['home', 'question', ...[...listed].map((s) => `q-${s}`), ...pairs.map((p) => p.id), ...brands.map((b) => `b-${b.slug}`), ...kinds.map((k) => k.slug), 'label', 'ask', 'tag', 'read', 'about', 'reach']) FILES[`/og/${name}.png`] = 'image/png';
 for (const name of ['nuga-sans-bold', 'nuga-mono-bold']) FILES[`/fonts/${name}.woff2`] = 'font/woff2';
 FILES['/fonts/OFL.txt'] = 'text/plain; charset=utf-8';
 /** 확인표 링크마다 다른 미리보기 그림. 주소에는 결과와 끝자리만 있다. */
 const HALF = /^\/og\/half\/(target|maybe|outside)-([0-9A-Z]{3,5})\.png$/;
 const HEADERS = {
-  'Content-Security-Policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'Strict-Transport-Security': 'max-age=31536000',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -122,23 +124,50 @@ export function createApp(api = createClient()) {
     });
   }
 
+  /** 첫 화면과 그 숫자를 푼 화면(/reach)이 함께 쓰는 합계. 공지에 나온 그 모델을 말한 답만 세고, 시리즈 이름만 말한 답은 따로 둔다 */
+  async function totals() {
+    const { recalled, week, results, missing, savedAt, receivedAt, held, late, row, rows } = await board();
+    const sure = rows.filter((r) => exact(r.pair)), now = recalled.filter((r) => exact(r.pair)).map((r) => row(r.pair));
+    const most = (list) => list.filter((r) => r.answers.length > 0).sort((a, b) => b.answers.length - a.answers.length);
+    const asked = results.map((r) => ({ slug: r.question.slug, text: r.question.text, category: r.question.categories?.[0] ?? null }));
+    return {
+      partial: late || held, rows, now, before: most(sure.filter((r) => !now.includes(r))), series: most(rows.filter((r) => !exact(r.pair))),
+      said: countAnswers(sure.map((r) => r.answers)), every: countAnswers(rows.map((r) => r.answers)), reach: reach(most(sure)),
+      week, asked, byKind: byKind(asked, sure, now), missing, late, savedAt, receivedAt,
+    };
+  }
+
+  /** /reach의 미리보기 그림을 지금 센 값으로 그린다. 셀 답이 없으면 없다 */
+  async function counted() {
+    const { partial, week, said, reach: { notices, pages: { naming, told } } } = await totals();
+    if (!said.total) return null;
+    return { partial, body: reachPicture({ week, legs: [{ hit: notices.length, unit: '건' }, { all: naming.length, hit: told.length, unit: '개' }, { all: said.total, hit: said.warned, unit: '개' }] }) };
+  }
+
   const pages = {
-    async home() {
-      const { recalled, week, results, missing, savedAt, receivedAt, held, late, row, rows } = await board();
-      const now = recalled.map((r) => row(r.pair));
-      const asked = results.map((r) => ({ slug: r.question.slug, text: r.question.text, category: r.question.categories?.[0] ?? null }));
+    async home(base) {
+      const { partial, ...got } = await totals();
       return {
         title: '중고 유모차 리콜 대상, 사기 전에 확인 | 누가 그래',
         description: '사기 전에는 파는 사람이, 받는 날에는 내가 라벨을 비춰요. 번호 반쪽 둘이 이어지는지, 유모차·카시트·보조배터리·전동킥보드가 정부 리콜 대상인지 견줘요.',
         label: true,
         wide: true,
-        partial: late || held,
-        body: view.home({
-          rows, now, before: rows.filter((r) => !now.includes(r) && r.answers.length > 0).sort((a, b) => b.answers.length - a.answers.length),
-          said: countAnswers(rows.map((r) => r.answers)),
-          cited: countSources(recalled.flatMap((r) => r.sources)),
-          week, asked, byKind: byKind(asked, rows, now), missing, late, savedAt, receivedAt, examples: questions.examples, today: todayKst(),
-        }),
+        partial,
+        body: view.home({ ...got, cited: countSources(got.now.flatMap((r) => r.sources)), examples: questions.examples, today: todayKst(), base }),
+      };
+    },
+    async reach(base) {
+      const { partial, ...got } = await totals();
+      const { said, reach: { notices, pages: { naming, told } } } = got;
+      return {
+        title: `리콜 소식은 AI 답까지 왔나${said.total > 0 ? `, 답 ${said.total}개 중 ${said.warned}개` : ''} | 누가 그래`,
+        description: said.total > 0
+          ? `리콜 공지 ${notices.length}건이 나온 뒤 그 모델을 적은 근거 글 ${naming.length}개 중 리콜도 적은 글은 ${told.length}개, 그 모델을 말한 AI 답 ${said.total}개 중 리콜을 말한 답은 ${said.warned}개예요. 글과 답을 하나씩 볼 수 있어요.`
+          : '리콜 공지에 나온 모델을 말한 AI 답과 그 답이 근거로 든 글을 하나씩 세요.',
+        image: 'reach',
+        wide: true,
+        partial: partial || !said.total,
+        body: view.reachPage(got, base),
       };
     },
     async find(url) {
@@ -299,9 +328,10 @@ export function createApp(api = createClient()) {
 
   const route = (url, base) => {
     const [, kind, id, extra] = url.pathname.split('/');
-    if (url.pathname === '/') return pages.home();
+    if (url.pathname === '/') return pages.home(base);
     if (url.pathname === '/find') return pages.find(url);
     if (url.pathname === '/about') return pages.about();
+    if (url.pathname === '/reach') return pages.reach(base);
     if (url.pathname === '/label') return pages.label(url);
     if (url.pathname === '/read') return url.searchParams.has('sample') ? pages.read(SAMPLE, true) : pages.read();
     if (kind === 'q' && id && extra === undefined) return pages.question(id, url);
@@ -326,7 +356,7 @@ export function createApp(api = createClient()) {
   }
 
   function sitemap(base) {
-    const paths = ['/', ...[...listed].map((s) => `/q/${s}`), ...pairs.map((p) => `/m/${p.id}`), ...kinds.map((k) => `/k/${k.slug}`), ...brands.map((b) => `/b/${b.slug}`), '/ask', '/label', '/about', '/read'];
+    const paths = ['/', '/reach', ...[...listed].map((s) => `/q/${s}`), ...pairs.map((p) => `/m/${p.id}`), ...kinds.map((k) => `/k/${k.slug}`), ...brands.map((b) => `/b/${b.slug}`), '/ask', '/label', '/about', '/read'];
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `<url><loc>${base}${p}</loc></url>`).join('\n')}\n</urlset>\n`;
   }
 
@@ -370,6 +400,11 @@ export function createApp(api = createClient()) {
       if (url.pathname === '/robots.txt') return send(200, 'text/plain; charset=utf-8', `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
       if (url.pathname === '/sitemap.xml') return send(200, 'application/xml; charset=utf-8', sitemap(base));
       if (url.pathname === '/now.json') return send(200, 'application/json; charset=utf-8', JSON.stringify(await now()), { 'Cache-Control': 'public, max-age=300' });
+      // 그리지 못하면 바로 아래에서 미리 그려 둔 그림이 나간다
+      const drawn = url.pathname === '/og/reach.png' && await counted().catch(() => null);
+      if (drawn) return send(200, 'image/png', drawn.body, { 'Cache-Control': drawn.partial ? 'no-store' : 'public, max-age=3600' });
+      const qr = url.pathname === '/qr.svg' && base && qrSvg(`${base}/`);
+      if (qr) return send(200, 'image/svg+xml', qr, { 'Cache-Control': 'public, max-age=3600' });
       if (FILES[url.pathname]) return send(200, FILES[url.pathname], await readFile(new URL(`../public${url.pathname}`, import.meta.url)), { 'Cache-Control': `public, max-age=${url.pathname.startsWith('/fonts/') ? 604800 : 3600}` });
       const half = HALF.exec(url.pathname);
       if (half) return send(200, 'image/png', halfPicture(half[1], half[2]), { 'Cache-Control': 'public, max-age=604800' });

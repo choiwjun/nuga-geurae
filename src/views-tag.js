@@ -4,7 +4,7 @@ import { html } from './html.js';
 import { pairs } from './recalls.js';
 import { STAMP, checkItem, todayKst } from './check.js';
 import { joined, perUnit, tailLength, withFixed } from './tag.js';
-import { SAMPLE_PAIR, action, aiSays, contactBox, countsOnly, day, fallbackNote, heard, lookAgain, message, onLabel, out, sampleLabel, saveButton, scan, scanNote } from './parts.js';
+import { SAMPLE_PAIR, action, aiSays, contactBox, countsOnly, day, fallbackNote, heard, lookAgain, message, noticeLink, onLabel, out, sampleLabel, saveButton, scan, scanNote, unbroken } from './parts.js';
 
 /** 결과를 문장으로. said는 화면에서, told는 남에게 보낼 글에서 쓴다 */
 export const RESULT = {
@@ -79,7 +79,7 @@ export const askList = () => html`
 <ol class="steps">
 <li><b>부탁해요.</b> 채팅에 글과 링크를 붙여 넣어요.</li>
 <li><b>파는 사람이 라벨을 비춰요.</b> 대상인지 그 자리에서 나오고, 확인표 반쪽이 링크로 돌아와요.</li>
-<li><b>받는 날 맞춰요.</b> 내가 라벨을 비춰 나머지 반쪽을 채워요.</li>
+<li><b>받는 날 맞춰요.</b> 내가 라벨을 비춰 나머지 반쪽을 채워요. 번호가 다르면 그 자리에서 알아요. 사진만 받고 끝내면 모를 일이에요.</li>
 </ol>
 <h2>어떤 물건인가요?</h2>
 <ul class="links">${pairs.map((p) => html`<li><a href="/m/${p.id}#ask">${p.name}</a> <span class="tag">${p.kind}</span></li>`)}</ul>
@@ -100,7 +100,7 @@ ${ticket({
 <p>${perUnit(pair.check) ? '번호의 끝 세 자리' : dated(pair) ? '산 날짜' : '라벨의 인증번호나 모델 번호'}, 대상인지 여부, 확인한 날. 보내기 전에 먼저 보여 드려요.</p>
 <p class="fine">${perUnit(pair.check) && '번호 전체는 보내지 않아요. '}적은 값은 대상인지 견주는 데만 쓰고 저장하지 않아요.</p>
 ${onLabel(pair) && scanNote}
-<p class="fine">대상: ${pair.target} ${out(pair.notice.url, `${day(pair.notice.announced)} 리콜 공지`)}</p>`;
+<p class="fine">대상: ${pair.target} ${noticeLink(pair.notice)}</p>`;
 
 /** 파는 사람 화면 2: 만든 반쪽을 보낸다 */
 export const askedPage = ({ pair, tag, token, base, ai }) => html`
@@ -129,7 +129,7 @@ ${message(`send-${pair.id}`, replyMessage(pair, tag, token, base), { send: '반�
 /** 대상을 정한 것은 공지다. 표 아래에 그 기준과 원문을 적는다. */
 const noticeSays = ({ pair, week, savedAt }) => html`<section>
 <h2>공지가 그래</h2>
-<p>대상은 ${pair.target.replace(/\.$/, '')}. <span class="fine">${out(pair.notice.url, `${day(pair.notice.announced)} 리콜 공지`)}</span></p>
+<p>대상은 ${pair.target.replace(/\.$/, '')}. <span class="fine">${noticeLink(pair.notice)}</span></p>
 ${savedAt ? fallbackNote(savedAt) : !week && html`<p class="note">지금은 AI 답을 불러오지 못했어요. 번호는 그대로 맞춰 볼 수 있어요.</p>`}
 </section>`;
 
@@ -149,6 +149,20 @@ function compared(pair, seller, mine) {
 
 /** 첫 화면에서 눌러 볼 수 있는 견본 표. 판매자가 읽은 번호는 대상 범위 바로 밖의 142AA0062239다. */
 export const sampleTag = (today) => `/tag/${SAMPLE_PAIR}?r=o.239.${today.replaceAll('-', '')}&sample=1`;
+
+/** 첫 화면에서 부탁과 답이 채팅에 어떻게 오가는지 보이는 그림. 글과 확인표는 실제로 보내는 것과 같고, 답은 견본이다. */
+export function chat(pair, base, today) {
+  const sample = sampleTag(today), tag = { tail: '239', result: 'outside' };
+  return html`<ol class="chat">
+<li class="me"><p class="fine">사기 전에 내가 보내는 글</p>
+<p class="bubble">${unbroken(pair.ask.split(/(?<=\?) /)[0])} <a href="/ask/${pair.id}">${base.replace(/^https?:\/\//, '')}/ask/${pair.id}</a></p></li>
+<li><p class="fine">파는 사람이 라벨을 비추면 돌아오는 답 (견본)</p>
+<div class="bubble"><a href="${sample}"><img src="/og/half/${tag.result}-${tag.tail}.png" width="1200" height="630" decoding="sync" alt="확인표의 위쪽 반. 번호 ${tag.tail}의 윗부분만 보인다"></a>
+<p>${thing(pair)} 확인표예요. ${readOut(pair, tag)}, ${RESULT[tag.result].told}.</p></div></li>
+<li><b>받는 날</b> 내가 라벨을 비춰 나머지 반쪽을 채워요. 번호가 다르면 그 자리에서 알아요. 사진만 받고 끝내면 모를 일이에요.</li>
+</ol>
+<p class="go"><a href="/ask">부탁 링크 만들기</a><a href="${sample}">견본 표 맞춰 보기</a></p>`;
+}
 
 const SAMPLE = html`<p class="note"><b>견본이에요.</b> 실제 판매자가 보낸 표가 아니에요. 받은 사람이 되어 맞춰 보세요.</p>`;
 

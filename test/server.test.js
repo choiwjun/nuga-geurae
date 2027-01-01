@@ -9,6 +9,7 @@ import { createClient } from '../src/genrank.js';
 import { createApp } from '../src/server.js';
 import { STAMP, checkItem } from '../src/check.js';
 import { pairs, partlyRecalled } from '../src/recalls.js';
+import { qrSvg } from '../src/qr.js';
 import { brands, kinds } from '../src/shelves.js';
 import { hasWords } from '../public/mine.js';
 import { answers, startFake } from './fake-genrank.js';
@@ -360,7 +361,8 @@ test('라벨 화면: 손으로 적는 칸은 늘 있고, 고른 모델이면 결
   assert.match(page, /<option value="stokke-yoyo3"[^>]*selected/);
   assert.ok(!page.includes('value="bugaboo-dragonfly"')); // 산 날짜는 라벨에 없다
   assert.match(page, /name="v"/);
-  assert.match(page, /id="scan"[^>]*hidden/); // 사진 부분은 스크립트가 켠다
+  assert.match(page, /<div id="scan"(?![^>]* hidden)[^>]*>/); // 처음부터 제자리에 있어 화면이 밀리지 않고,
+  for (const id of ['photo', 'sample']) assert.match(page, new RegExp(`id="${id}"[^>]* disabled>`)); // 누르는 것은 스크립트가 다 온 뒤다
   assert.ok(!/<form[^>]*multipart|name="photo"/.test(page)); // 사진은 양식에 실려 가지 않는다
   const policy = res.headers.get('content-security-policy');
   assert.match(policy, /connect-src 'self'/);
@@ -417,6 +419,18 @@ test('글자 읽는 프로그램: 라벨 화면이 쓰는 파일이 모두 열�
   assert.equal(gunzipSync(engine).subarray(1, 4).toString(), 'asm');
 });
 
+test('홈 화면에 추가할 때 쓰는 이름과 그림: 적은 주소가 모두 열리고 그림 크기가 적은 것과 같다', async () => {
+  const get = await serve(client()), res = await get('/about'), page = await res.text();
+  const size = async (at) => { const png = Buffer.from(await (await get(at)).arrayBuffer()); return `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`; };
+  assert.equal(await size(page.match(/rel="apple-touch-icon" href="([^"]+)"/)[1]), '180x180');
+  const list = await get(page.match(/rel="manifest" href="([^"]+)"/)[1]), app = await list.json();
+  assert.match(list.headers.get('content-type'), /^application\/manifest\+json/);
+  assert.match(res.headers.get('content-security-policy'), /manifest-src 'self'/);
+  assert.equal(app.name, '누가 그래');
+  assert.equal((await get(app.start_url)).status, 200);
+  for (const icon of app.icons) assert.equal(await size(icon.src), icon.sizes);
+});
+
 test('화면에 쓴 class는 모두 모양이 정해져 있거나 스크립트가 찾는 것이다', async () => {
   const read = (at) => readFile(new URL(`../${at}`, import.meta.url), 'utf8');
   const files = async (at) => (await Promise.all((await readdir(new URL(`../${at}/`, import.meta.url))).filter((f) => /\.(js|css)$/.test(f)).map((f) => read(`${at}/${f}`)))).join('\n');
@@ -428,7 +442,7 @@ test('화면에 쓴 class는 모두 모양이 정해져 있거나 스크립트�
 
 test('모든 화면: 맨 위에 AI 답의 출처가 보인다', async () => {
   const get = await serve(client());
-  for (const p of ['/', '/about', '/label', '/read', '/find?q=유모차', '/q/baby-strollers-best-strollers', `/m/${pairs[0].id}`, `/k/${kinds[0].slug}`, `/b/${brands[0].slug}`, '/없는-주소']) {
+  for (const p of ['/', '/about', '/reach', '/label', '/read', '/find?q=유모차', '/q/baby-strollers-best-strollers', `/m/${pairs[0].id}`, `/k/${kinds[0].slug}`, `/b/${brands[0].slug}`, '/없는-주소']) {
     const page = await (await get(p)).text();
     assert.match(page.match(/<header[^]*?<\/header>/)[0], /출처: GenRank\.com/, p);
   }
@@ -436,8 +450,8 @@ test('모든 화면: 맨 위에 AI 답의 출처가 보인다', async () => {
 
 test('첫 화면: 숫자마다 바로 옆에 GenRank 종류 화면 링크가 있고, 나눈 수를 더하면 합계다', async () => {
   const page = await (await (await serve(client()))('/')).text();
-  const block = page.slice(page.indexOf('id="now"'));
-  const lines = block.match(/출처: GenRank\.com .*?<\/(?:p|span><\/li)>/gs);
+  const block = page.slice(page.indexOf('id="reach"'));
+  const lines = block.match(/출처: GenRank\.com<\/span> .*?<\/(?:p|span><\/li)>/gs);
   assert.ok(lines?.length >= 2);
   for (const line of lines) assert.match(line, /<a href="https:\/\/www\.genrank\.com\/ko-kr\/c\/[^"]+" rel="noopener" target="_blank">/);
   const total = Number(block.match(/AI 답 <b>(\d+)개<\/b> 중/)[1]);
@@ -445,6 +459,38 @@ test('첫 화면: 숫자마다 바로 옆에 GenRank 종류 화면 링크가 있
   const models = Number(block.match(/<b>모델 (\d+)개<\/b>가 나왔어요/)[1]);
   assert.equal([...lines[1].matchAll(/모델 (\d+)개/g)].reduce((n, m) => n + Number(m[1]), 0), models);
   assert.match(block, /에 GenRank API에서 받은 답이에요/);
+});
+
+test('첫 화면의 QR은 지금 연 주소를 담는다', async () => {
+  const get = await serve(client());
+  const res = await get('/qr.svg'), home = await get('/');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/svg+xml');
+  assert.equal(await res.text(), qrSvg(new URL('/', home.url).href));
+  assert.match(await home.text(), /<img src="\/qr\.svg"[^>]*loading="lazy"/);
+});
+
+test('합계를 푼 화면: 첫 화면과 같은 수를 쓰고, 미리보기 그림은 지금 센 값으로 그린다', async () => {
+  const get = await serve(client({ now: () => MONDAY })), home = await (await get('/')).text(), page = await (await get('/reach')).text();
+  const total = /AI 답 <b>\d+개<\/b> 중 리콜을 함께 말한 답은 <b>\d+개<\/b>/;
+  assert.equal(page.match(total)[0], home.match(total)[0]);
+  assert.match(home, /href="\/reach"/);
+  assert.match(page, /<title>리콜 소식은 AI 답까지 왔나, 답 4개 중 0개 \| 누가 그래<\/title>/);
+  assert.match(page, /og:image" content="[^"]+\/og\/reach\.png"/);
+  // 다른 사람에게 보낼 말에도 같은 수와 이 화면의 주소, 출처가 있다
+  const [, here] = page.match(/rel="canonical" href="([^"]+)"/), [, words] = page.match(/id="tell-text">([^<]+)</);
+  assert.match(words, /^리콜 공지에 나온 모델을 말한 AI 답 4개 중 리콜도 말한 답은 0개예요\./);
+  assert.ok(words.includes(` ${here}\n`) && words.includes('출처: GenRank.com'), words);
+  const still = await readFile(new URL('../public/og/reach.png', import.meta.url));
+  const picture = async (from) => Buffer.from(await (await from('/og/reach.png')).arrayBuffer());
+  assert.ok(!(await picture(get)).equals(still));
+  // 셀 답이 없으면 미리 그려 둔 그림이 나가고, 리콜 확인은 된다고 적는다
+  fake.state.mode = 'down';
+  try {
+    const none = await serve(client({ dir: path.join(dir, 'reach-none') }));
+    assert.match(await (await none('/reach')).text(), /지금은 셀 답이 없어요\. 리콜 대상 확인은 그대로 돼요/);
+    assert.ok((await picture(none)).equals(still));
+  } finally { fake.state.mode = 'ok'; }
 });
 
 test('첫 화면: 네 목소리가 차례로 먼저 나오고 모델 표는 그 뒤에 온다', async () => {
@@ -468,7 +514,7 @@ test('첫 화면: 일부만 대상인 공지는 방법 화면에 문장까지 �
   const get = await serve(client());
   const home = await (await get('/')).text(), about = await (await get('/about')).text();
   assert.match(home, /href="\/about#partly"/);
-  assert.match(home, /'내 물건으로 저장'해 두세요\. 새 리콜 공지가 나오거나/);
+  assert.match(home, /‘내 물건으로 저장’해 두세요\. 새 리콜 공지가 나오거나/);
   const list = about.slice(about.indexOf('id="partly"')).split('</ul>')[0], { some } = partlyRecalled();
   assert.equal(list.match(/<li>/g).length, some.length);
   for (const r of some) assert.ok(list.includes(r.url), r.url);
@@ -480,8 +526,7 @@ test('확인표의 AI 줄: 첫 화면은 견본 모델의 수를 적고, 고를 
   assert.deepEqual(band, { name: '스토케 요요3를', said: 4, warned: 0, at: STROLLERS, week: '1/4' });
   const total = [...page.matchAll(/<option value="[^"]+" data-of="[^"]+" data-said="(\d+)"/g)].reduce((n, m) => n + Number(m[1]), 0);
   assert.equal(total, 4);
-  assert.match(page, new RegExp(`리콜된 모델을 말한 AI 답 <b>${total}개</b> 중 리콜을 말한 답은 <b>0개</b>`));
-  assert.ok(page.slice(page.indexOf('id="now"')).includes(`AI 답 <b>${total}개</b> 중 리콜을 함께 말한 답은 <b>0개</b>`));
+  assert.ok(page.slice(page.indexOf('id="reach"')).includes(`AI 답 <b>${total}개</b> 중 리콜을 함께 말한 답은 <b>0개</b>`));
   for (const [id, name, said, at] of [['stokke-yoyo3', '스토케 요요3를', 4, STROLLERS], ['joolz-aer2-adapter', '줄즈 에어2를', 0, 'https://www.genrank.com/ko-kr'], ['anker-maggo-10k', '앤커 맥고를', 0, 'https://www.genrank.com/ko-kr']]) {
     assert.ok(page.includes(`<option value="${id}" data-of="${name}" data-said="${said}" data-warned="0" data-at="${at}">`), `${id}: ${page.match(new RegExp(`<option value="${id}"[^>]*>`))}`);
   }
@@ -516,7 +561,7 @@ test('첫 화면의 카드: AI가 한 말과 공지를 같은 모델끼리 놓�
   const slug = 'baby-strollers-best-strollers', text = '**스토케 요요3**는 가볍게 접힙니다.\n\n**부가부 드래곤플라이**는 바퀴가 큽니다.\n\n**다이치 앨리**는 오래 씁니다.';
   const own = JSON.stringify({ ...answers[slug], responses: [{ ...answers[slug].responses[0], response_text: text }] });
   const get = await serve(client({ dir: path.join(dir, 'cards'), now: () => MONDAY, fetch: (url, init) => (url.includes(`/${slug}/results?language=ko`) && !url.includes('week=') ? Promise.resolve(new Response(own)) : fetch(url, init)) }));
-  const page = await (await get('/')).text(), cards = page.slice(page.indexOf('id="now"'), page.indexOf('class="fact"'));
+  const page = await (await get('/')).text(), cards = page.slice(page.indexOf('id="now"'), page.indexOf('>공지가 그래<'));
   assert.deepEqual([...cards.matchAll(/<h3><a href="\/m\/([^"]+)">/g)].map((m) => m[1]).sort(), ['bugaboo-dragonfly', 'daiichi-allie']);
   assert.deepEqual(quoted(cards).map(([words]) => words).sort(), ['다이치 앨리는 오래 씁니다.', '부가부 드래곤플라이는 바퀴가 큽니다.']);
 });
@@ -547,7 +592,7 @@ test('질문 화면의 카드: 공지가 그 주보다 늦게 나왔으면 AI가
 test('첫 화면: 견본 단추의 두 번호는 정말 대상과 범위 밖이고, 도장 자리는 비워 둔다', async () => {
   const page = await (await (await serve(client()))('/')).text(), { check } = pairs.find((p) => p.id === 'stokke-yoyo3');
   const [tag, value, other] = page.match(/<button[^>]* id="try" data-value="([^"]+)" data-other="([^"]+)"[^>]*>/);
-  assert.match(tag, / hidden>$/); // 눌러도 되는 것은 스크립트가 켠 뒤다
+  assert.match(tag, / disabled>$/); // 눌러도 되는 것은 스크립트가 켠 뒤다
   assert.deepEqual([checkItem(check, value), checkItem(check, other)], ['target', 'outside']);
   assert.ok(page.includes('<span id="mark" role="status"></span>'));
   assert.match(page, /<p class="fine" id="why"><\/p>/);
@@ -568,7 +613,7 @@ test('번호를 확인한 모델 화면: 결과, 할 일, 전화, 문의할 때 
   assert.match(bad.match(/<h1>[^]*?<\/h1>/)[0], /스토케 요요3[^]*리콜 대상이에요/);
   const at = ['</h1>', 'class="verdict bad"', '바로 사용을 멈추고', 'href="tel:02-6049-4045">전화하기', '문의할 때 쓸 말', ' data-save', 'id="v-stokke-yoyo3"'].map((k) => bad.indexOf(k));
   assert.ok(at.every((n, i) => n > (at[i - 1] ?? 0)), at.join(' '));
-  const ready = bad.match(/id="call-stokke-yoyo3"[^>]*>([^<]+)</)[1];
+  const ready = bad.match(/id="call-stokke-yoyo3"[^>]*>([^]+?)<\/p>/)[1];
   for (const words of ['스토케 요요3', '2024년 10월 28일', '142AA0062238']) assert.ok(ready.includes(words), words);
   const fine = await main('/m/stokke-yoyo3?v=142AA0062239');
   assert.match(fine.match(/<h1>[^]*?<\/h1>/)[0], /공지의 대상 범위 밖이에요/);
@@ -602,7 +647,7 @@ test('첫 화면: API가 멈추면 저장한 날을 적고, 저장한 값도 없
   clock += 7 * HOUR;
   fake.state.mode = 'down';
   try {
-    assert.match(await (await (await serve(api))('/')).text(), /지금 GenRank에서 답이 오지 않아 \d+년 \d+월 \d+일에 저장해 둔 값을 보여 줘요/);
+    assert.match((await (await (await serve(api))('/')).text()).replace(/<[^>]+>/g, ''), /지금 GenRank에서 답이 오지 않아 \d+년 \d+월 \d+일에 저장해 둔 값을 보여 줘요/);
     assert.match(await (await (await serve(client({ dir: path.join(dir, 'home-none') })))('/')).text(), /지금은 AI 답을 불러오지 못했어요. 리콜 대상 확인은 지금도 돼요/);
   } finally { fake.state.mode = 'ok'; }
 });

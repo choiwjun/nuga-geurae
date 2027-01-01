@@ -61,7 +61,7 @@ test('붙여 넣기 화면: 결과, 이번 주 GenRank 답, 이스케이프, 저
   assert.equal(res.status, 200);
   assert.match(res.headers.get('cache-control'), /no-store/);
   assert.match(page, /모델 1개에 리콜 공지가 있어요/);
-  assert.match(page, /Claude도 이 이름을 말했어요/);
+  assert.match(page.replace(/<[^>]+>/g, ''), /Claude도 이 이름을 말했어요/);
   assert.match(page, /action="\/m\/stokke-yoyo3/);
   assert.match(page, /출처: GenRank\.com/);
   assert.ok(!page.includes('<script>alert(2)'));

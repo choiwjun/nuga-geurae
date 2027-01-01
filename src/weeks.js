@@ -74,6 +74,7 @@ export function answersNaming(pair, r) {
     week: r.week_start, ai: aiName(x.model_id, r.models),
     warned: saysRecall(x.response_text), label: saysLabel(x.response_text),
     quote: saysRecall(x.response_text) ? null : sentenceAbout(x.response_text, pair),
+    cited: x.citations ?? [],
   }));
 }
 
@@ -82,8 +83,10 @@ export const answersAfterNotice = (pair, results) => results.filter((r) => r.wee
   .flatMap((r) => answersNaming(pair, r))
   .sort((a, b) => b.week.localeCompare(a.week));
 
-/** 여러 모델의 답을 합친 수. 한 답이 모델 둘을 말해도 한 번만 센다. */
+/** 여러 모델의 답을 합친 것. 한 답이 모델 둘을 말해도 한 번만 든다. */
+export const distinct = (lists) => [...new Map(lists.flat().map((a) => [`${a.slug} ${a.week} ${a.ai}`, a])).values()];
+
 export function countAnswers(lists) {
-  const seen = [...new Map(lists.flat().map((a) => [`${a.slug} ${a.week} ${a.ai}`, a])).values()];
+  const seen = distinct(lists);
   return { total: seen.length, warned: seen.filter((a) => a.warned).length, label: seen.filter((a) => a.label).length };
 }

@@ -22,6 +22,16 @@ export const shortDay = (iso) => { const [, m, d] = iso.split('-').map(Number); 
 /** 인용한 글에는 광고 글도 있어 nofollow를 붙인다. 자료의 출처인 GenRank와 공지 원문에는 붙이지 않는다. */
 const SOURCE = /^https:\/\/(www\.(genrank\.com|safetykorea\.kr|gov\.uk|ccpc\.ie)|recalls-rappels\.canada\.ca)\//;
 export const out = (url, text) => html`<a href="${safeUrl(url)}" rel="${SOURCE.test(url) ? 'noopener' : 'noopener nofollow'}" target="_blank">${text}<span class="sr"> (새 창)</span></a>`;
+/** 줄 끝에서 갈라지면 안 되는 말: 이름, 날짜, 출처. 보내거나 복사하는 글자는 그대로다. */
+export const whole = (text) => html`<span class="n">${text}</span>`;
+export const wholes = (names) => names.map((name, i) => html`${i > 0 && ', '}${whole(name)}`);
+export const CREDIT = whole('출처: GenRank.com');
+/** 'Serial No.를'은 점 뒤에서 갈라진다 */
+export const unbroken = (text) => text.split(/(\S*No\.\S*)/).map((part, i) => (i % 2 ? whole(part) : part));
+/** 질문 제목의 '인기 있는', '쓸 수 있는', '추천해 줘'가 두 줄로 갈라지지 않게 */
+export const together = (text) => text.split(/(\S+(?: 수)? 있는|\S+ 줘)/).map((part, i) => (i % 2 ? whole(part) : part));
+/** 공지한 날과 함께 적은 공지 원문 링크 */
+export const noticeLink = ({ url, announced }, what = '리콜 공지') => out(url, whole(`${day(announced)} ${what}`));
 export const genrankQuestion = (slug) => `${GENRANK}/q/${encodeURIComponent(slug)}`;
 export const genrankName = (slug) => `${GENRANK}/e/${encodeURIComponent(slug)}`;
 export const genrankKind = (key) => `${GENRANK}/c/${encodeURIComponent(key)}`;
@@ -52,21 +62,26 @@ ${noindex ? html`<meta name="robots" content="noindex">` : html`<link rel="canon
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${title}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171715" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/fonts/nuga-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${CSS}">
+${`${body}`.includes('"half ') && html`<link rel="preload" href="/fonts/nuga-mono-bold.woff2" as="font" type="font/woff2" crossorigin>
+`}<link rel="stylesheet" href="${CSS}">
 <script src="${JS}" defer></script>
 <script src="${MINE}" type="module"></script>
 ${label && html`<script src="${LABEL}" type="module"></script>`}
 </head>
 <body${wide && html` class="wide"`}>
 <a class="skip" href="#main">본문으로 가기</a>
-<header class="top"><a class="logo" href="/">누가 그래</a>${out(GENRANK, html`<span class="more">AI 답 </span>출처: GenRank.com`)}<a href="/about">방법과 자료</a></header>
+<header class="top"><a class="logo" href="/">누가 그래</a>${out(GENRANK, html`<span class="more">AI 답 </span>${CREDIT}`)}<a href="/about">방법과 자료</a></header>
 <main id="main">
 ${body}
 </main>
 <footer>
-<p>AI 답과 인용한 글: ${out(GENRANK, '출처: GenRank.com')}. 리콜 공지: ${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}, ${day(NOTICES_CHECKED_ON)}에 확인.</p>
+<p>AI 답과 인용한 글: ${out(GENRANK, CREDIT)}. 리콜 공지: ${out(OFFICIAL_SEARCH, '국가기술표준원 제품안전정보센터')}, ${whole(`${day(NOTICES_CHECKED_ON)}에 확인.`)}</p>
 <p>공지를 못 찾았다고 해서 안전하다는 뜻은 아니에요. 지금 파는 제품이 대상인지는 판매처에 확인하세요.</p>
 </footer>
 ${label && html`<div id="rules" data-rules="${RULES}" hidden></div>`}
@@ -99,7 +114,7 @@ export const modelText = (model) => (/누락|^[^\p{L}\d]*$/u.test(model) ? '' : 
 
 /** GenRank의 이 물건 종류 화면. 이름은 우리가 공지를 모은 종류로 적는다. */
 export const kindName = (key) => (KINDS_BY_CATEGORY[key] ?? ['이 물건']).join('·');
-export const kindLink = (key) => out(genrankKind(key), `GenRank.com에서 ${kindName(key)} 종류 보기`);
+export const kindLink = (key) => out(genrankKind(key), html`GenRank.com에서 ${whole(kindName(key))} 종류 보기`);
 
 /** 첫 목소리: 이 모델을 말한 AI 답과 그중 리콜을 말한 답. GenRank에서 받은 답이 하나도 없으면 비운다. 공지가 그 주보다 늦게 나왔으면(early) 리콜을 말했는지는 따지지 않는다. */
 export const heard = (row, week, { short = true, at } = {}) => week && { name: row.pair.name, week, at, early: week <= row.pair.notice.announced, said: row.answers.length, warned: row.answers.filter((a) => a.warned).length, kind: row.answers[0]?.category, line: spoken(row, week, short) };
@@ -119,21 +134,32 @@ const withObject = (name) => {
 };
 /** 물건을 고르는 칸마다 적어 두는 같은 값. 고르면 첫 화면의 띠가 이 값으로 바뀐다. */
 export const heardData = (h) => h && html` data-of="${withObject(h.name)}" data-said="${h.said}" data-warned="${h.warned}" data-at="${heardAt(h.kind)}"`;
-/** 확인표와 질문 화면의 검은 띠. 화면을 열 때마다 GenRank API의 답에서 센 값이다. */
-export const aiSays = ({ name, said, warned, week, kind, line, at, early }, h = 'h2') => html`<div class="ai">
+/** 확인표와 질문 화면의 검은 띠. 화면을 열 때마다 GenRank API의 답에서 센 값이다. swaps는 고른 물건에 따라 app.js가 둘째 줄을 바꿔 쓴다는 뜻이라 빈 줄도 남긴다. */
+export const aiSays = ({ name, said, warned, week, kind, line, at, early, swaps }, h = 'h2') => html`<div class="ai">
 <${h}>AI가 그래</${h}><p>${out(at ?? heardAt(kind), 'GenRank.com')} ${shortDay(week)} 주</p>
-<p class="quote"${!line?.text && ' hidden'}><span>${line?.text}</span> <a href="${line?.at ?? GENRANK}" rel="noopener" target="_blank"${!line?.ai && ' hidden'}>${line?.ai}</a></p>
-<dl><div><dt><span class="of">${withObject(name)}</span> 말한 답</dt><dd><b class="said">${said}</b>개</dd></div>
+${(line?.text || swaps) && html`<p class="quote"${!line?.text && ' hidden'}><span>${line?.text}</span>${(line?.ai || swaps) && html` <a href="${line?.at ?? GENRANK}" rel="noopener" target="_blank"${!line?.ai && ' hidden'}>${line?.ai}</a>`}</p>
+`}<dl><div><dt><span class="of">${withObject(name)}</span> 말한 답</dt><dd><b class="said">${said}</b>개</dd></div>
 <div${(said === 0 || early) && ' hidden'}><dt>그중 리콜을 말한 답</dt><dd><b class="warned">${warned}</b>개</dd></div></dl>
 </div>`;
 
 const dayOf = (at) => day(new Date(at + 9 * 3600e3).toISOString().slice(0, 10));
-export const fallbackNote = (at) => html`<p class="note">지금 GenRank에서 답이 오지 않아 ${dayOf(at)}에 저장해 둔 값을 보여 줘요.</p>`;
+export const fallbackNote = (at) => html`<p class="note">지금 GenRank에서 답이 오지 않아 ${whole(dayOf(at))}에 저장해 둔 값을 보여 줘요.</p>`;
 /** 평소에도 언제 받은 값인지, API가 멈추면 무엇이 나오는지 미리 적는다 */
 export const receivedNote = (at) => html`<p class="fine">${dayOf(at)}에 GenRank API에서 받은 답이에요. 새 주 답이 나오면 다시 세고, API가 멈추면 마지막으로 받은 답과 그날을 여기에 적어요.</p>`;
 
+/** 센 답을 질문마다 모은 것. 숫자를 누구나 GenRank 원문에서 다시 셀 수 있게 주마다 한 줄씩 AI 이름을 적는다. */
+export const answerList = (answers) => html`<ul class="answers">${[...Map.groupBy(answers, (a) => a.slug)].map(([slug, own]) => html`<li>${out(genrankQuestion(slug), own[0].text)}
+<ul class="by-week">${[...Map.groupBy(own, (a) => a.week)].sort(([a], [b]) => a.localeCompare(b)).map(([week, said]) => html`
+<li><span class="week">${shortDay(week)}<span class="sr"> 주</span></span> <span>${wholes(said.map((a) => (a.warned ? `${a.ai}(리콜 말함)` : a.ai)))}</span></li>`)}</ul></li>`)}</ul>`;
+
+/** 한 목소리. 이름은 왼쪽에, 센 값과 근거는 오른쪽에 둔다. */
+export const voice = ({ who, id, head, body }) => html`<section class="voice" aria-labelledby="${id}">
+<div class="says"><p class="who">${who}</p><h2 id="${id}">${head}</h2></div>
+<div class="told">${body}</div>
+</section>`;
+
 /** 저장 단추. 저장하는 순간의 주와 공지 번호를 기준으로 적어 두고, 그 뒤에 달라진 것을 알려 준다. */
-export const saveButton = ({ pair, name, thing, week, known, result, look = 'plain' }) => html`<button class="${look}" type="button" data-save data-id="${pair?.id ?? ''}" data-name="${pair?.name ?? name}" data-thing="${thing ?? ''}" data-week="${week ?? ''}" data-checked="${NOTICES_CHECKED_ON}" data-notices="${(pair ? noticesAbout(pair) : known).join(',')}" data-result="${decided(result) ? result : ''}" hidden>내 물건으로 저장</button>`;
+export const saveButton = ({ pair, name, thing, week, known, result, look = 'plain' }) => html`<button class="${look}" type="button" data-save data-id="${pair?.id ?? ''}" data-name="${pair?.name ?? name}" data-thing="${thing ?? ''}" data-week="${week ?? ''}" data-checked="${NOTICES_CHECKED_ON}" data-notices="${(pair ? noticesAbout(pair) : known).join(',')}" data-result="${decided(result) ? result : ''}" disabled>내 물건으로 저장</button>`;
 
 // 항공사가 직접 낸 공지. 2026-12-31에 두 글을 열어 읽었다. 두 글 모두 2026년 10월 2일에 올라왔다.
 const NO_FLIGHT = [
@@ -176,29 +202,29 @@ export function twins(value, number) {
 const READER_BYTES = ['ort-wasm-simd-threaded.wasm.gz', 'ch_PP-OCRv4_det_infer.onnx', 'ch_PP-OCRv4_rec_infer.onnx', 'ch_ppocr_mobile_v2.0_cls_infer.onnx', 'ppocr_keys_v1.txt']
   .reduce((n, name) => n + statSync(new URL(`../public/label/${name}`, import.meta.url)).size, 0);
 
-/** 라벨 비추기. 스크립트가 켜질 때만 보이고, 손으로 적는 칸은 어느 화면에나 따로 있다. */
-export const scan = (beside) => html`<div id="scan" data-bytes="${READER_BYTES}" hidden>
+/** 라벨 비추기. 단추는 처음부터 제자리에 흐리게 있고 label.js가 다 오면 누를 수 있다. 손으로 적는 칸은 어느 화면에나 따로 있다. */
+export const scan = (beside) => html`<div id="scan" data-bytes="${READER_BYTES}">
 <div class="shoots">
 <label class="shoot" for="photo">라벨 찍기${beside ? html`<span class="sr"> 또는 사진 고르기</span>` : ' 또는 사진 고르기'}</label>
-<input class="sr" id="photo" type="file" accept="image/*">
+<input class="sr" id="photo" type="file" accept="image/*" disabled>
 ${beside}</div>
 <p id="state" role="status"></p>
 <p id="step" class="fine"></p>
-<p class="slow fine" hidden>휴대폰에 따라 1분 넘게 걸릴 수 있어요. 기다리지 않고 아래 칸에 적어도 돼요.</p>
+<p id="slow" class="fine" role="status"></p>
 <div id="found"></div>
 </div>`;
 
 /** 라벨이 곁에 없는 사람이 눌러 볼 견본. 비추는 칸이 있는 화면에서만 켜진다. */
 export const SAMPLE_PAIR = 'stokke-yoyo3';
 /** 첫 화면에서 한 번 누르면 채워지는 견본 번호. 다시 누르면 끝자리 하나만 다른 번호로 바뀌어 도장이 갈린다. */
-export const trySample = html`<button class="second" type="button" id="try" data-value="142AA0062238" data-other="142AA0062239" hidden>견본으로 해 보기</button>
+export const trySample = html`<button class="second" type="button" id="try" data-value="142AA0062238" data-other="142AA0062239" disabled>견본으로 해 보기</button>
 `;
-export const sampleLabel = (text) => html`<button class="second" type="button" id="sample" data-model="${SAMPLE_PAIR}" data-src="/label/sample.png" hidden>${text}</button>
+export const sampleLabel = (text) => html`<button class="second" type="button" id="sample" data-model="${SAMPLE_PAIR}" data-src="/label/sample.png" disabled>${text}</button>
 <figure id="sample-label" hidden><img src="/label/sample.png" width="1200" height="800" loading="lazy" alt="직접 그린 견본 라벨. Serial No. 142AA0062238"><figcaption class="fine">직접 그린 견본이에요. 실제 제품 라벨이 아니에요.</figcaption></figure>`;
 
 /** 사진과 번호를 어떻게 다루는지. 비추는 칸 바로 아래에 늘 함께 둔다. */
-export const scanNote = html`<p class="fine"><b>사진은 이 기기 밖으로 나가지 않아요.</b> 처음 한 번은 읽는 프로그램 20MB쯤을 받아요. 읽는 데 6~28초 걸려요(컴퓨터에서 잰 값).</p>`;
+export const scanNote = html`<p class="fine"><b>사진은 이 기기 밖으로 나가지 않아요.</b> 처음 한 번은 읽는 프로그램 20MB쯤을 받아요. 한 장 읽는 데 2~14초 걸렸어요(컴퓨터에서 잰 값).</p>`;
 
-/** 그대로 보낼 글. 보내기와 복사 단추는 되는 브라우저에서만 보인다. */
-export const message = (id, text, { send = '보내기', copy = '문장 복사' } = {}) => html`<p class="message" id="${id}">${text}</p>
-<p class="send"><button type="button" data-share="${id}" hidden>${send}</button><button class="second" type="button" data-copy="${id}" hidden>${copy}</button></p>`;
+/** 그대로 보낼 글. 보내기와 복사 단추도 처음부터 제자리에 흐리게 있고, app.js가 되는 브라우저에서 켠다. */
+export const message = (id, text, { send = '보내기', copy = '문장 복사' } = {}) => html`<p class="message" id="${id}">${unbroken(text)}</p>
+<p class="send"><button type="button" data-share="${id}" disabled>${send}</button><button class="second" type="button" data-copy="${id}" disabled>${copy}</button></p>`;
