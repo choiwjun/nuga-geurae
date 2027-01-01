@@ -4,7 +4,7 @@ import { html } from './html.js';
 import { pairs } from './recalls.js';
 import { STAMP, checkItem, todayKst } from './check.js';
 import { joined, perUnit, tailLength, withFixed } from './tag.js';
-import { SAMPLE_PAIR, action, aiSays, contactBox, day, fallbackNote, heard, lookAgain, message, onLabel, out, sampleLabel, saveButton, scan, scanNote } from './parts.js';
+import { SAMPLE_PAIR, action, aiSays, contactBox, countsOnly, day, fallbackNote, heard, lookAgain, message, onLabel, out, sampleLabel, saveButton, scan, scanNote } from './parts.js';
 
 /** 결과를 문장으로. said는 화면에서, told는 남에게 보낼 글에서 쓴다 */
 export const RESULT = {
@@ -22,8 +22,8 @@ const stub = (side, { words, form, mark, ...rest }) => {
   return html`<section class="stub ${side}${!rest.digits && ' blank'}">${side === 'up' ? [text, box, cut] : [cut, text, box]}${mark}</section>`;
 };
 
-/** 확인표 한 장: AI가 그래, 파는 사람이 그래, 라벨이 그래. state는 두 반쪽의 사이: apart(아직), joined(이어짐), differ(다름) */
-export const ticket = ({ ai, state = 'joined', big = true, places, up, down }) => html`<div class="ticket ${state}${big && ' big'} p${places}">
+/** 확인표 한 장: AI가 그래, 파는 사람이 그래, 라벨이 그래. state는 두 반쪽의 사이: apart(아직), joined(이어짐), differ(다름). beside는 휴대폰에서도 숫자를 글 옆에 둔다는 뜻이다 */
+export const ticket = ({ ai, state = 'joined', big = true, beside, places, up, down }) => html`<div class="ticket ${state}${big && ' big'}${beside && ' beside'} p${places}">
 ${ai && aiSays(ai)}
 ${stub('up', { places, ...up })}
 ${stub('down', { places, ...down })}
@@ -157,15 +157,15 @@ export function tagPage({ pair, seller, mine, token, typed, sample, tries, ...re
   const here = `/tag/${pair.id}?r=${token}${sample ? '&sample=1' : ''}`;
   const both = mine && compared(pair, seller, mine);
   const fixed = seller.fixed === null ? '' : seller.fixed ? '교환이나 수리를 받았대요' : '교환이나 수리는 아직이래요';
-  const up = { digits: seller.tail, words: html`<div class="whose"><h2>${sample ? '견본 판매자가' : '파는 사람이'} 그래</h2>${stamp(seller)}</div><p>${readOut(pair, seller)}${fixed && html`<br>${fixed}`}<br><span class="fine">${day(seller.on)}, 사기 전 반쪽</span></p>` };
+  const up = { digits: seller.tail, words: html`<div class="whose"><h2>${sample ? '견본 판매자가' : '파는 사람이'} 그래</h2>${stamp(seller)}</div><p>${readOut(pair, seller)}${fixed && html`<br>${fixed}`}<br><span class="fine">${day(seller.on)}, <span class="line">사기 전 반쪽</span></span></p>` };
   const down = mine
     ? { digits: mine.tail, words: html`<div class="whose"><h2>${lastWord(pair)}</h2>${stamp(mine)}</div><p>${readOut(pair, mine)}<br><span class="fine">${day(mine.on)}, 받는 날 반쪽</span></p>` }
-    : { id: 'live', words: html`<h2>${lastWord(pair)}</h2><p>받는 날 내가 읽을 반쪽이에요. 이 값이 마지막 답이에요.</p>`, form: readForm(pair, { action: here, button: '맞춰 보기', typed, fills: 'live' }) };
+    : { id: 'live', words: html`<h2>${lastWord(pair)}</h2><p>받는 날 내가 읽는 마지막 답이에요.</p>`, form: readForm(pair, { action: here, button: '맞춰 보기', typed, fills: 'live' }) };
   return html`
 ${sample && SAMPLE}
 <h1>${both ? both.head : html`${thing(pair)}, <span class="line">파는 사람은 ${bad(seller) ? '대상이래요' : '대상이 아니래요'}</span>`}</h1>
-<p class="lead">${both ? both.text : `${readOut(pair, seller)}. 받는 날 ${dated(pair) ? '영수증 날짜를 적어' : '라벨을 비춰'} 나머지 반쪽을 맞춰 보세요.`}</p>
-${ticket({ ai: heard(rest.row, rest.week), state: both?.state ?? 'apart', places: tailLength(pair.check), up, down })}
+<p class="lead">${both ? both.text : `받는 날 ${dated(pair) ? '영수증 날짜를 적어' : '라벨을 비춰'} 나머지 반쪽을 맞춰 보세요.`}</p>
+${ticket({ ai: countsOnly(heard(rest.row, rest.week)), state: both?.state ?? 'apart', beside: !both, places: tailLength(pair.check), up, down })}
 ${sample && html`<div>${!mine && sampleLabel('견본 라벨 비춰 보기')}<p class="fine">견본 라벨의 번호는 142AA0062238이라 다르고, 142AA0062239를 적으면 이어져요.</p><p class="go"><a href="${here}&b=${tries.same}">이어진 표 보기</a><a href="${here}&b=${tries.other}">다른 표 보기</a></p></div>`}
 ${mine && html`<p class="go"><a href="${here}">다시 맞춰 보기</a>${saveButton({ pair, week: rest.week, result: mine.result })}</p>`}
 ${bad(mine ?? seller) && html`<section><h2>대상이면 할 일</h2>${seller.fixed === true && html`<p>파는 사람은 교환이나 수리를 받았다고 했어요. 내역을 함께 보여 달라고 하세요.</p>`}${todo(pair)}</section>`}

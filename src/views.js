@@ -5,7 +5,7 @@ import { GROUP_LABEL } from './sources.js';
 import { KINDS_BY_CATEGORY, NOTICES_CHECKED_ON, OFFICIAL_SEARCH, notices, pairs, partlyRecalled, saysRecall, unitRules } from './recalls.js';
 import { countAnswers } from './weeks.js';
 import { STAMP, decided, isoDate, todayKst } from './check.js';
-import { GENRANK, RELATION, action, aiSays, contactBox, contactLine, day, fallbackNote, flightLine, flightLinks, flightNote, genrankKind, genrankName, genrankQuestion, heard, heardData, kindLink, kindName, list, lookAgain, message, modelText, noticeName, onLabel, out, receivedNote, SAMPLE_PAIR, sampleLabel, saveButton, scan, scanNote, shortDay, trySample, twins } from './parts.js';
+import { GENRANK, RELATION, action, aiSays, contactBox, contactLine, countsOnly, day, fallbackNote, flightLine, flightLinks, flightNote, genrankKind, genrankName, genrankQuestion, heard, heardData, kindLink, kindName, list, lookAgain, message, modelText, noticeName, onLabel, out, receivedNote, SAMPLE_PAIR, sampleLabel, saveButton, scan, scanNote, shortDay, trySample, twins } from './parts.js';
 import { pickQuote, quotesByAi, sentenceAbout } from './said.js';
 import { RESULT, askMessage, lastWord, sampleTag, stamp, thing, ticket } from './views-tag.js';
 
@@ -325,8 +325,6 @@ const fixedMessage = (pair, value, result) => `${thing(pair)} ${labelled(pair, v
 교환이나 수리를 받으셨나요? 받으셨으면 내역을 보여 주세요.
 ${day(pair.notice.announced)} 공지: ${pair.notice.url}`;
 
-/** 결과 표의 띠에는 센 수만 둔다. 전화 단추까지 한 화면에 들어오고, AI가 한 말은 같은 화면 아래에 모두 있다. 시리즈 이름으로 말했다는 알림은 남긴다 */
-const countsOnly = (ai) => ai && { ...ai, line: ai.line.ai ? null : ai.line };
 /** 번호가 가려진 뒤의 모델 화면 첫 칸: 결과, 할 일과 전화, 문의할 때 쓸 말, 저장과 보내기 차례 */
 const answered = (pair, { value, result, week, ai }) => html`<section class="first answered">
 ${verdict(pair, result, value, ai)}

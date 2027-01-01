@@ -109,6 +109,8 @@ const spoken = ({ pair, answers }, week, short) => {
   if (a) return { text: `“${a.quote.text}”`, ai: a.week === week ? a.ai : `${a.ai} ${shortDay(a.week)}`, at: genrankQuestion(a.slug) };
   return { text: !answers.length ? '' : pair.relation === 'series' ? '시리즈 이름으로 말한 답이에요. 리콜된 것은 그중 일부 모델이에요.' : '이 모델만 두고 한 짧은 문장은 없어요. 답 원문은 GenRank.com에 있어요.' };
 };
+/** 띠에 센 수만 둔다. 결과 화면은 전화 단추까지, 받은 표는 '라벨 찍기'까지 한 화면에 들어온다. 시리즈 이름으로 말했다는 알림은 남긴다 */
+export const countsOnly = (ai) => ai && { ...ai, line: ai.line.ai ? null : ai.line };
 const heardAt = (kind) => (KINDS_BY_CATEGORY[kind] ? genrankKind(kind) : GENRANK);
 /** 이름에 을이나 를을 붙인다. 숫자나 영어로 끝나는 이름은 모두 모음으로 읽힌다(요요3 쓰리, 에어2 투, FD 에프디). */
 const withObject = (name) => {
