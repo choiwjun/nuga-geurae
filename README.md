@@ -19,7 +19,7 @@
 - 첫 화면: https://preview-uiyj--nuga-geurae.amplify.app (라벨이 없으면 '견본으로 해 보기')
 - 파는 사람 화면: https://preview-uiyj--nuga-geurae.amplify.app/ask/stokke-yoyo3
 - 사는 사람이 받은 표(견본): https://preview-uiyj--nuga-geurae.amplify.app/tag/stokke-yoyo3?r=o.239.20270101&sample=1
-- 시연 영상(59초): https://youtu.be/kyywJK6npXo
+- 시연 영상(68초): https://youtu.be/cnldIJPoqMQ
 
 ## 실행
 
