@@ -502,11 +502,11 @@ test('확인표의 AI 줄: 번호를 적은 결과, 파는 사람 화면, 받은
 const quoted = (block) => [...block.matchAll(/“([^”]+)”[^]*?<a href="([^"]+)"/g)].map((m) => [m[1], m[2]]);
 const ABOUT_YOYO = ['스토케 요요3가 가볍습니다.', 'https://www.genrank.com/ko-kr/q/baby-strollers-best-strollers'];
 
-test('AI가 한 말: 받은 그대로 한 문장을 확인표 맨 위에 옮기고 답이 모두 있는 GenRank 질문으로 잇는다. 결과 표에는 센 수만 둔다', async () => {
+test('AI가 한 말: 받은 그대로 한 문장을 확인표 맨 위에 옮기고 답이 모두 있는 GenRank 질문으로 잇는다. 받은 표와 결과 표에는 센 수만 둔다', async () => {
   const get = await serve(client({ now: () => MONDAY }));
   const band = (page) => page.match(/<div class="ai">[^]*?<\/dl>/)[0];
-  for (const p of ['/', '/ask/stokke-yoyo3', '/tag/stokke-yoyo3?r=t.238.20260105']) assert.deepEqual(quoted(band(await (await get(p)).text()))[0], ABOUT_YOYO, p);
-  assert.deepEqual(quoted(band(await (await get('/m/stokke-yoyo3?v=142AA0062238')).text())), []);
+  for (const p of ['/', '/ask/stokke-yoyo3']) assert.deepEqual(quoted(band(await (await get(p)).text()))[0], ABOUT_YOYO, p);
+  for (const p of ['/tag/stokke-yoyo3?r=t.238.20260105', '/m/stokke-yoyo3?v=142AA0062238']) assert.deepEqual(quoted(band(await (await get(p)).text())), [], p);
   const home = await (await get('/')).text(), lines = JSON.parse(home.match(/id="lines" data-lines="([^"]+)"/)[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&'));
   assert.deepEqual(Object.keys(lines), [...home.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]));
   assert.ok(lines['stokke-yoyo3'].text.includes(ABOUT_YOYO[0]));
