@@ -237,6 +237,7 @@ details[open] > .item .name::after { content: "–"; }
 /* 첫 화면에서 번호가 다 채워지면 아래 반쪽 숫자 밑의 빈자리에 도장이 찍힌다 */
 #mark { grid-column: 2; grid-row: 1; align-self: end; justify-self: end; }
 .stub p { margin: 0; }
+.stub .line { display: inline-block; }
 .stub p a { display: inline-flex; align-items: center; min-height: 44px; margin: -6px 0; font-size: 16px; font-weight: 600; }
 .stub .form { grid-column: 1 / -1; padding-top: 12px; }
 .stub .label-form { margin-top: 0; }
@@ -256,6 +257,15 @@ details[open] > .item .name::after { content: "–"; }
 .big.p3 .half { --d: min(48cqi, 230px); }
 .big.p4 .half { --d: min(36cqi, 190px); }
 .big.p5 .half { --d: min(29cqi, 160px); }
+/* 받은 표를 아직 안 맞췄을 때. 숫자를 글 옆에 작게 두어 휴대폰에서도 '라벨 찍기'가 첫 화면에 들어온다 */
+@container (max-width: 559px) {
+  .beside .stub { display: grid; }
+  .beside .half { margin-inline: 0; }
+  .beside .whose { width: calc(100cqi - 32px); }
+  .beside.p3 .half { --d: 24cqi; }
+  .beside.p4 .half { --d: 18cqi; }
+  .beside.p5 .half { --d: 15cqi; }
+}
 /* 표가 넓으면 글은 왼쪽, 숫자는 오른쪽에 둔다 */
 @container (min-width: 560px) {
   .big .ai { padding: 14px 24px; }
@@ -283,10 +293,10 @@ details[open] > .item .name::after { content: "–"; }
 /* 첫 화면. 작은 휴대폰에서도 번호를 적는 단추까지 한 화면에 들어오게 한다 */
 main:has(.hero) { padding-top: 10px; }
 @media (max-width: 559px) {
-  .hero .ai { padding-block: 8px; }
-  .hero .stub.up { padding-top: 10px; }
-  .hero .up .words { padding-bottom: 8px; }
-  .hero .down .words, .hero .form { padding-top: 8px; }
+  :is(.hero, .beside) .ai { padding-block: 8px; }
+  :is(.hero, .beside) .stub.up { padding-top: 10px; }
+  :is(.hero, .beside) .up .words { padding-bottom: 8px; }
+  :is(.hero, .beside) :is(.down .words, .form) { padding-top: 8px; }
 }
 @media (max-width: 389px) {
   .row input { padding: 0 10px; }
@@ -306,7 +316,7 @@ main:has(.hero) { padding-top: 10px; }
   .hero .ticket h2 { font-size: 20px; }
   .hero .ai .quote, .hero .ai dl div { font-size: 14px; }
   .hero .ai .warned { font-size: 22px; }
-  .hero .half { --d: 20cqi; }
+  .hero .half, .beside.p3 .half { --d: 20cqi; }
   .hero .shoots > .shoot, .hero .shoots > .second { height: 52px; font-size: 16px; }
   .hero #scan { margin-bottom: 10px; }
   .hero label:not(.shoot) { margin-bottom: 4px; line-height: 1.4; }
