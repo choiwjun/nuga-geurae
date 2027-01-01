@@ -1,7 +1,7 @@
 // data/ 의 자료를 원문과 다시 견준다. 사이트마다 robots.txt를 먼저 읽고, 막은 주소는 열지 않는다.
 // 결과만 찍는다. 받은 글은 저장하지 않고, 자료 파일도 고치지 않는다.
 //   npm run check:data              전부
-//   npm run check:data -- recalls   공지 내용만 (unit-rules: 일부만 대상인 공지의 문장만, disclosures: 인용한 글만, dates: 공표일만, contacts: 문의처만. 전부는 몇 분 걸림)
+//   npm run check:data -- recalls   공지 내용만 (unit-rules: 일부만 대상인 공지의 문장만, disclosures: 수수료 안내만, page-recalls: 리콜을 적은 글만, dates: 공표일만, contacts: 문의처만. 전부는 몇 분 걸림)
 import { readFileSync } from 'node:fs';
 import { parseCsv } from '../src/csv.js';
 import { allowed } from '../src/robots.js';
@@ -21,6 +21,8 @@ const checks = {
   disclosures: (r, page) => (r.disclosure === 'yes'
     ? (page.includes(flat(r.quote)) ? [] : ['적어 둔 문장이 안 보임'])
     : (/수수료를(제공|지급)?받|원고료를|제품을(제공|협찬)받|earn(a|an)?(affiliate)?commission/i.test(page) ? ['안내 문장이 보임'] : [])),
+  // 리콜을 적었다고 센 글에 그 문장이 아직 있는지
+  'page-recalls': (r, page) => (page.includes(flat(r.note)) ? [] : ['적어 둔 문장이 안 보임']),
 };
 
 async function checkRow(name, row) {
@@ -77,12 +79,13 @@ if (!only || only === 'contacts') await checkContacts();
 if (!only || only === 'dates') await checkDates(read('recalls'));
 for (const name of Object.keys(checks).filter((k) => !only || k === only)) {
   // 한 사이트에는 한 번에 요청 두 개까지만 보낸다
-  const bySite = Map.groupBy(read(name), (r) => readable(r.url).origin);
-  const results = (await Promise.all([...bySite.values()].flatMap((rows) => {
-    const queue = rows.values();
+  const rows = read(name).filter((r) => name !== 'page-recalls' || r.recalls);
+  const bySite = Map.groupBy(rows, (r) => readable(r.url).origin);
+  const results = (await Promise.all([...bySite.values()].flatMap((own) => {
+    const queue = own.values();
     return [0, 1].map(async () => { const out = []; for (const row of queue) out.push(await checkRow(name, row)); return out; });
   }))).flat();
   const count = Object.entries(Object.groupBy(results, ([s]) => s)).map(([s, l]) => `${s} ${l.length}`).join(', ');
   console.log(`${name}.csv ${results.length}줄, 사이트 ${bySite.size}곳: ${count}`);
-  for (const [s, row, why] of results) if (s !== '맞음') console.log(`  ${s}${why ? ` (${why})` : ''}: ${row.no ?? row.disclosure} ${row.url}`);
+  for (const [s, row, why] of results) if (s !== '맞음') console.log(`  ${s}${why ? ` (${why})` : ''}: ${row.no ?? row.disclosure ?? row.recalls} ${row.url}`);
 }
