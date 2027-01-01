@@ -122,7 +122,7 @@ ${voice({
 <li>공지가 나온 뒤의 답과 글만 셌어요. 같은 답 어디에든 리콜, 회수, 결함, 무상 수리, 사용 중지가 있으면 리콜을 말한 답이에요.</li>
 ${every.total > said.total && html`<li>시리즈 이름으로만 말한 답 ${every.total - said.total}개는 리콜된 그 모델인지 알 수 없어 뺐어요(${wholes(series.map((r) => r.pair.name))}). 그중 리콜을 말한 답은 ${every.warned - said.warned}개예요.</li>`}
 ${notices.filter((r) => r.pair.relation === 'part').map(({ pair, answers: own }) => html`<li>${pair.name}는 ${RELATION.part}이에요. 그 모델을 말한 답 ${own.length}개도 셌어요.</li>`)}
-${pages.readOn && html`<li>근거 글은 ${day(pages.readOn)}까지 하나씩 열어 읽었어요.${pages.closed > 0 && ` ${pages.closed}개는 사이트가 막았거나 열리지 않아 읽지 못했어요.`}${pages.early > 0 && ` 공지보다 먼저 썼거나 쓴 날을 모르는 글 ${pages.early}개는 뺐어요.`} 쓴 날과 고친 날이 다르면 늦은 날로 봤어요. 다른 글의 제목에만 이름이 나온 글은 넣지 않았어요.</li>`}
+${pages.readOn && html`<li>근거 글은 ${day(pages.readOn)}까지 하나씩 열어 읽었어요.${pages.closed > 0 && ` ${pages.closed}개는 읽지 않았어요. 사이트가 막았거나, 열리지 않았거나, 우리가 열지 않기로 한 글이에요.`}${pages.early > 0 && ` 공지보다 먼저 썼거나 쓴 날을 모르는 글 ${pages.early}개는 뺐어요.`} 쓴 날과 고친 날이 다르면 늦은 날로 봤어요. 다른 글의 제목에만 이름이 나온 글은 넣지 않았어요.</li>`}
 </ul>
 <p class="go"><a href="/about#reach">글을 읽고 적는 방법</a></p>`,
   })}`;

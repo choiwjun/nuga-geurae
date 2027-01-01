@@ -141,7 +141,7 @@ h1 { margin: 0 0 12px; font: 700 clamp(26px, 7.4vw, 40px)/1.26 var(--head); lett
 
 | 출처: GenRank.com 답이 근거로 든 글, 4주 | 수 | |
 |---|---|---|
-| 모델을 말한 답 56개의 근거 글 | 239 | 읽은 글 165, 사이트가 막았거나 열리지 않은 글 74 |
+| 모델을 말한 답 56개의 근거 글 | 239 | 읽은 글 165, 읽지 않은 글 74(사이트가 막았거나, 열리지 않았거나, 열지 않기로 한 글) |
 | 공지가 나온 뒤에 그 모델을 적은 글 | 46 | |
 | 그중 리콜도 적은 글 | **3** | [teachtoddler.com](https://teachtoddler.com/blog/best-strollers-2026), [mommyhood101.com](https://mommyhood101.com/best-travel-strollers), [clien.net](https://www.clien.net/service/board/cm_baby/18378346) |
 | 이 3개를 근거로 든 답 | 3 | 리콜을 전한 답은 0 |
