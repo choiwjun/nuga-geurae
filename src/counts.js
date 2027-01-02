@@ -4,7 +4,7 @@ import { readAnswer, recalledAcross } from './answer.js';
 import { KINDS_BY_CATEGORY, exact, pairs } from './recalls.js';
 import { reach } from './reach.js';
 import { countSources } from './sources.js';
-import { answersAfterNotice, compareWeeks, countAnswers, weeksAfterNotice, weeksBefore } from './weeks.js';
+import { answersAfterNotice, compareWeeks, countAnswers, weeksAfterNotice, weeksBefore, weeksCounted } from './weeks.js';
 
 export const questions = JSON.parse(await readFile(new URL('../data/questions.json', import.meta.url), 'utf8'));
 /** 사이트맵에 넣고 미리보기 그림을 따로 만든 질문 */
@@ -52,7 +52,7 @@ export function createCounts(api) {
     const trends = past.map((p) => p.trend), rounds = past.flatMap((p) => p.rounds);
     const rows = pairs.map((pair) => {
       const said = now.recalled.find((r) => r.pair.id === pair.id);
-      return { pair, brand: null, ais: [], questions: [], ...said, after: weeksAfterNotice(pair, trends), cited: countSources(said?.sources ?? []), answers: answersAfterNotice(pair, rounds) };
+      return { pair, brand: null, ais: [], questions: [], ...said, after: weeksAfterNotice(pair, trends), cited: countSources(said?.sources ?? []), answers: answersAfterNotice(pair, rounds), weeks: weeksCounted(pair, rounds) };
     });
     return { ...now, late: past.some((p) => p.missing > 0), rows, row: (pair) => rows.find((r) => r.pair.id === pair.id) };
   }

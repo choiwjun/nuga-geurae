@@ -306,7 +306,15 @@ details[open] > .item .name::after { content: "–"; }
 }
 /* 첫 화면. 작은 휴대폰에서도 번호를 적는 단추까지 한 화면에 들어오게 한다 */
 main:has(.hero) { padding-top: 10px; }
+.hero .lead { margin: 0; line-height: 1.45; }
 @media (max-width: 559px) {
+  .top { min-height: 52px; }
+  main:has(.hero) { padding-top: 4px; }
+  .hero h1 { margin-bottom: 4px; }
+  .hero .lead { font-size: 16px; }
+  .hero .ticket { margin-top: 12px; }
+  .hero #scan { margin-bottom: 14px; }
+  .hero .label-form .row ~ label { margin-top: 10px; }
   :is(.hero, .beside) .ai { padding-block: 8px; }
   :is(.hero, .beside) .stub.up { padding-top: 10px; }
   :is(.hero, .beside) .up .words { padding-bottom: 8px; }
@@ -316,8 +324,10 @@ main:has(.hero) { padding-top: 10px; }
   .row input { padding: 0 10px; }
   .row button { padding: 0 13px; }
   .lead { font-size: 16px; }
-  .hero h1 { margin-bottom: 6px; }
-  .hero .ticket { margin-top: 12px; }
+  .top { min-height: 48px; }
+  .hero .ticket { margin-top: 10px; }
+  .hero #scan { margin-bottom: 12px; }
+  .hero label:not(.shoot) { margin-bottom: 4px; }
   .hero .half { --d: 24cqi; }
 }
 /* 예시로 적은 번호가 숫자 폭이 넓은 글꼴에서도 끝까지 보이게 한다 */
@@ -332,11 +342,12 @@ main:has(.hero) { padding-top: 10px; }
   .row button { padding: 0 9px; font-size: 16px; }
   .row input::placeholder { font-size: 14px; letter-spacing: -0.04em; }
   .edge .stamp { padding: 2px 7px 3px; font-size: 15px; }
-  .top { min-height: 48px; }
-  main:has(.hero) { padding-top: 4px; }
+  .hero { display: flex; flex-direction: column; }
+  .hero .pitch { display: contents; }
   .hero h1 { font-size: 25px; line-height: 1.22; }
-  .hero .lead { font-size: 15px; letter-spacing: -0.02em; }
-  .hero .ticket { margin-top: 10px; }
+  .hero .lead { order: 1; margin-bottom: 8px; font-size: 15px; letter-spacing: -0.02em; }
+  .hero .aside { order: 2; }
+  .hero .ticket { margin-top: 6px; }
   .hero .ticket h2 { font-size: 20px; }
   .hero .ai .quote, .hero .ai dl div { font-size: 14px; }
   .hero .ai .warned { font-size: 22px; }

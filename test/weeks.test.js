@@ -8,7 +8,7 @@ import { createClient } from '../src/genrank.js';
 import { createApp } from '../src/server.js';
 import { pairs } from '../src/recalls.js';
 import { countSources } from '../src/sources.js';
-import { answersAfterNotice, compareWeeks, countAnswers, sameName, weeksAfterNotice, weeksBefore } from '../src/weeks.js';
+import { answersAfterNotice, compareWeeks, countAnswers, sameName, weeksAfterNotice, weeksBefore, weeksCounted } from '../src/weeks.js';
 import { startFake } from './fake-genrank.js';
 
 const SLUG = 'baby-strollers-best-strollers';
@@ -163,4 +163,6 @@ test('리콜과 라벨 번호를 말한 답 세기: 공지 뒤 답만, 모델을
   const own = answersAfterNotice(yoyo, rounds);
   assert.deepEqual(own.map((a) => [a.week, a.ai, a.warned, a.label]), [['2026-01-04', 'Claude', false, false], ['2026-01-04', 'Gemini', true, true]]);
   assert.deepEqual(countAnswers([own, answersAfterNotice(dragonfly, rounds)]), { total: 2, warned: 1, label: 1 });
+  // 공지가 나온 12월 28일 주는 빼고 센다. 질문 둘이 같은 주에 답해도 한 주다
+  assert.deepEqual([yoyo, dragonfly].map((pair) => weeksCounted(pair, [...rounds, rounds[0]])), [1, 2]);
 });

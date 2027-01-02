@@ -8,13 +8,11 @@ import path from 'node:path';
 const base = (process.argv[2] ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
 const shots = process.argv[3];
 const WIDTHS = [320, 360, 390, 414, 430, 768, 900, 1280];
-const home = await (await fetch(base)).text();
-const slug = home.match(/href="\/q\/([a-z0-9-]+)#/)?.[1];
 const PAGES = [
   ['첫 화면', '/'],
   ['첫 화면, 견본을 누른 뒤', '/', null, '#try'],
   ['첫 화면, 저장한 물건 2개', '/', [{ id: 'stokke-yoyo3', name: '스토케 요요3', week: '2026-12-13', notices: ['10020829'], result: 'outside' }, { name: '보조배터리', week: null, notices: [] }]],
-  ['질문', `/q/${slug}`],
+  ['질문', '/q/lightweight-strollers-travel-ko'],
   ['모델, 번호를 적은 뒤', '/m/stokke-yoyo3?v=142AA0062238'],
   ['종류', '/k/strollers'],
   ['브랜드', '/b/stokke'],
@@ -25,6 +23,11 @@ const PAGES = [
   ['만든 방법', '/about'],
   ['합계를 푼 화면', '/reach'],
 ];
+// 없는 주소의 안내 화면을 재고 지나가지 않게, 재기 전에 모두 200으로 열리는지 본다
+for (const [name, url] of PAGES) {
+  const { status } = await fetch(base + url);
+  if (status !== 200) throw new Error(`'${name}' 화면이 열리지 않음: ${url} (${status})`);
+}
 
 const profile = mkdtempSync(path.join(os.tmpdir(), 'nuga-chrome-'));
 const chrome = spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', '--no-sandbox', '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });

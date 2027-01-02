@@ -28,14 +28,14 @@ const headline = ({ warned }) => html`리콜 소식은 <span class="line">${warn
 /** 첫 화면과 /reach가 같은 그림을 쓴다. 제목의 크기와, 마지막 칸에서 라벨을 읽으러 가는 곳만 다르다 */
 const figure = ({ reach: { notices, pages, weeks, ais }, said, byKind, ...got }, heading, toLabel) => html`${heading}
 <p class="fact">리콜 공지에 나온 모델을 말한 AI 답 <b>${said.total}개</b> 중 리콜을 함께 말한 답은 <b>${said.warned}개</b>예요.${said.warned === 0 && ais.length > 1 && html` ${whole(`AI ${ais.length}곳`)}이 모두 그랬어요.`}</p>
-<p class="fine">칸 하나가 공지, 글, 답 하나예요. 빨간 칸만 리콜을 말해요.</p>
+<p class="fine">칸 하나가 공지, 글, 답 하나예요. 빨간 칸만 리콜을 말해요. 답에 회수, 결함, 무상 수리, 사용 중지라는 말만 있어도 리콜을 말한 답으로 셌어요.</p>
 ${countNotes(got)}
 <ol class="legs">
 ${leg({ name: '리콜 공지', hit: notices.length, unit: '건', body: html`${boxes(notices.length, notices.length)}
 <p>공지가 나온 뒤에도 AI가 답에서 그 모델을 말했어요.</p>` })}
 ${leg({
     name: 'AI가 근거로 든 글', all: pages.naming.length, hit: pages.told.length, unit: '개', body: html`${boxes(pages.told.length, pages.naming.length)}
-<p>${pages.read > 0 && `근거 글 ${pages.total}개 중 ${pages.read}개를 열어 봤어요. `}${pages.naming.length > 0 ? `공지 뒤에 이 모델을 적은 글은 ${pages.naming.length}개, 그중 리콜도 적은 글은 ${pages.told.length}개예요.` : '공지 뒤에 이 모델을 적은 글은 아직 찾지 못했어요.'}${pages.unread > 0 && ` ${pages.unread}개는 아직 열어 보지 않았어요.`}</p>` })}
+<p>${pages.read > 0 && `근거 글 ${pages.total}개 중 ${pages.read}개를 열어 봤어요. `}${pages.naming.length > 0 ? `공지 뒤에 그 모델을 적은 글은 ${pages.naming.length}개, 그중 리콜도 적은 글은 ${pages.told.length}개예요.` : '공지 뒤에 그 모델을 적은 글은 아직 찾지 못했어요.'}${pages.unread > 0 && ` ${pages.unread}개는 아직 열어 보지 않았어요.`}</p>` })}
 ${leg({
     name: 'AI 답', all: said.total, hit: said.warned, unit: '개', body: html`<ul class="weekly">${weeks.map((w) => line(html`${shortDay(w.name)}<span class="sr"> 주</span>`, w))}
 <li><span class="week">${shortDay(nextWeek(weeks.at(-1).name))}</span><span class="next">새 주 답이 나오면 이어 그려요</span></li></ul>` })}
@@ -64,7 +64,7 @@ const OPEN = 5;
 /** 첫 화면의 그림. 답이 하나도 없으면 그리지 않는다. */
 export const reachFigure = (got) => (!got.said.total ? '' : html`<section class="reach" aria-labelledby="reach">
 ${figure(got, html`<h2 id="reach">${headline(got.said)}</h2>`, '#v')}
-<p class="go"><a class="do" href="/reach">칸마다 어떤 글과 답인지 보기</a><a href="/reach#answers">AI가 이 모델을 어떻게 말했는지 보기</a></p>
+<p class="go"><a class="do" href="/reach">칸마다 어떤 글과 답인지 보기</a><a href="/reach#answers">AI가 모델마다 어떻게 말했는지 보기</a></p>
 </section>`);
 
 /** 이 사실을 다른 사람에게 그대로 보낼 말. 수 옆에 출처와, 누구나 다시 셀 수 있는 이 화면의 주소를 적는다 */
@@ -106,7 +106,7 @@ ${voice({
 ${voice({
     who: '글이 그래',
     id: 'pages',
-    head: `공지 뒤에 이 모델을 적은 글 ${pages.naming.length}개`,
+    head: `공지 뒤에 그 모델을 적은 글 ${pages.naming.length}개`,
     body: html`${pages.told.length > 0 && html`<h3>리콜도 적은 글 ${pages.told.length}개</h3>
 ${toldPages(pages)}`}
 ${quiet.length > 0 && html`<h3>리콜은 적지 않은 글 ${quiet.length}개</h3>
@@ -117,7 +117,7 @@ ${rest.length > 0 && html`<details class="from"><summary>나머지 글 ${rest.le
 ${voice({
     who: 'AI가 그래',
     id: 'answers',
-    head: `이 모델을 말한 답 ${said.total}개`,
+    head: `그 모델을 말한 답 ${said.total}개`,
     body: html`${sideBySide([...now, ...before])}
 <p>대상을 가르는 라벨 번호나 만든 때를 말한 답은 ${said.total}개 중 ${said.label}개예요.</p>
 <ul class="weekly names">${ais.map((a) => line(a.name, a))}</ul>

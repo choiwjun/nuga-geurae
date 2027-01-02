@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { scanNote } from '../src/parts.js';
 import { NUMBERED } from '../src/pasted.js';
 import { notices, pairs } from '../src/recalls.js';
 
@@ -33,6 +34,24 @@ test('README와 docs에 적은 공지 수는 자료에서 다시 센 수와 같�
   assert.ok(data.includes(`하나라도 있는 공지는 ${NUMBERED}건입니다`));
   // 번호가 두 가지인 공지의 원문 주소는 화면과 글이 같다
   for (const { url } of pairs.flatMap((p) => p.twoSpellings?.links ?? [])) for (const text of [readme, data]) assert.ok(text.includes(url), url);
+});
+
+test('첫 화면에 적은 사진 읽는 시간은 README와 docs에 적은 잰 값을 모두 담는다', () => {
+  const range = (text, pattern) => text.match(pattern).slice(1).map(Number);
+  const page = range(String(scanNote), /한 장 읽는 데 (\d+)~(\d+)초/);
+  const chrome = range(readme, /한 장에 Chrome (\d+)~(\d+)초/), safari = range(readme, /사파리 엔진 (\d+)~(\d+)초/);
+  assert.deepEqual(page, [Math.min(chrome[0], safari[0]), Math.max(chrome[1], safari[1])]);
+  assert.deepEqual(range(data, /한 장에 Chrome은 (\d+)~(\d+)초/), chrome);
+  assert.deepEqual(range(data, /사파리 엔진은 (\d+)~(\d+)초/), safari);
+  assert.deepEqual(range(read('docs/phone.md'), /한 장에 (\d+)~(\d+)초/), safari);
+});
+
+test('docs/phone.md에 적은 화면은 재는 코드가 여는 화면이다', () => {
+  const code = read('scripts/measure-phone.js');
+  const line = read('docs/phone.md').split('\n').find((l) => l.startsWith("- '질문'은"));
+  const pages = [...line.matchAll(/amplify\.app(\/[^)\s]+)\)/g)].map((m) => m[1]);
+  assert.equal(pages.length, 5);
+  for (const page of pages) assert.ok(code.includes(`'${page}`), page);
 });
 
 test('README와 docs가 가리키는 저장소 안 파일은 모두 있다', () => {

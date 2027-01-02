@@ -83,6 +83,9 @@ export const answersAfterNotice = (pair, results) => results.filter((r) => r.wee
   .flatMap((r) => answersNaming(pair, r))
   .sort((a, b) => b.week.localeCompare(a.week));
 
+/** 그 답을 센 주의 수. 지난 주 답을 못 받았거나 공지가 얼마 전에 나왔으면 4보다 작다. */
+export const weeksCounted = (pair, results) => new Set(results.map((r) => r.week_start).filter((week) => week > pair.notice.announced)).size;
+
 /** 여러 모델의 답을 합친 것. 한 답이 모델 둘을 말해도 한 번만 든다. */
 export const distinct = (lists) => [...new Map(lists.flat().map((a) => [`${a.slug} ${a.week} ${a.ai}`, a])).values()];
 

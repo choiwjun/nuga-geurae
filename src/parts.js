@@ -118,7 +118,7 @@ export const kindName = (key) => (KINDS_BY_CATEGORY[key] ?? ['이 물건']).join
 export const kindLink = (key) => out(genrankKind(key), html`GenRank.com에서 ${whole(kindName(key))} 종류 보기`);
 
 /** 첫 목소리: 이 모델을 말한 AI 답과 그중 리콜을 말한 답. GenRank에서 받은 답이 하나도 없으면 비운다. 공지가 그 주보다 늦게 나왔으면(early) 리콜을 말했는지는 따지지 않는다. */
-export const heard = (row, week, { short = true, at } = {}) => week && { name: row.pair.name, week, at, early: week <= row.pair.notice.announced, said: row.answers.length, warned: row.answers.filter((a) => a.warned).length, kind: row.answers[0]?.category, line: spoken(row, week, short) };
+export const heard = (row, week, { short = true, at } = {}) => week && { name: row.pair.name, week, weeks: row.weeks, at, early: week <= row.pair.notice.announced, said: row.answers.length, warned: row.answers.filter((a) => a.warned).length, kind: row.answers[0]?.category, line: spoken(row, week, short) };
 /** 띠의 둘째 줄: AI가 이 모델을 두고 한 말 한 문장. 떼어 보일 문장이 없으면 까닭을 적는다. */
 const spoken = ({ pair, answers }, week, short) => {
   const a = pickQuote(answers, { short });
@@ -135,13 +135,15 @@ const withObject = (name) => {
   const last = name.charCodeAt(name.length - 1) - 0xac00;
   return name + (last >= 0 && last < 11172 && last % 28 ? '을' : '를');
 };
+/** 몇 주 동안 누구를 말한 답인지. 질문 화면의 띠는 그 주 답만 세므로 주 수가 없다. */
+const counted = ({ name, weeks }) => `${weeks > 1 ? `${weeks}주 동안 ` : ''}${withObject(name)}`;
 /** 물건을 고르는 칸마다 적어 두는 같은 값. 고르면 첫 화면의 띠가 이 값으로 바뀐다. */
-export const heardData = (h) => h && html` data-of="${withObject(h.name)}" data-said="${h.said}" data-warned="${h.warned}" data-at="${heardAt(h.kind)}" data-where="${heardIn(h.kind)}"`;
+export const heardData = (h) => h && html` data-of="${counted(h)}" data-said="${h.said}" data-warned="${h.warned}" data-at="${heardAt(h.kind)}" data-where="${heardIn(h.kind)}"`;
 /** 확인표와 질문 화면의 검은 띠. 화면을 열 때마다 GenRank API의 답에서 센 값이다. swaps는 고른 물건에 따라 app.js가 둘째 줄을 바꿔 쓴다는 뜻이라 빈 줄도 남긴다. */
-export const aiSays = ({ name, said, warned, week, kind, line, at, early, swaps }, h = 'h2') => html`<div class="ai">
+export const aiSays = ({ name, said, warned, week, weeks, kind, line, at, early, swaps }, h = 'h2') => html`<div class="ai">
 <${h}>AI가 그래</${h}><p>${out(at ?? heardAt(kind), html`GenRank.com<span class="sr where">${at ? ' 이 질문의 답' : heardIn(kind)}</span>`)} ${shortDay(week)} 주</p>
 ${(line?.text || swaps) && html`<p class="quote"${!line?.text && ' hidden'}><span>${line?.text}</span>${(line?.ai || swaps) && html` <a href="${line?.at ?? GENRANK}" rel="noopener" target="_blank"${!line?.ai && ' hidden'}><span class="by">${line?.ai}</span><span class="sr"> 답 원문, GenRank.com (새 창)</span></a>`}</p>
-`}<dl><div><dt><span class="of">${withObject(name)}</span> 말한 답</dt><dd><b class="said">${said}</b>개</dd></div>
+`}<dl><div><dt><span class="of">${counted({ name, weeks })}</span> 말한 답</dt><dd><b class="said">${said}</b>개</dd></div>
 <div${(said === 0 || early) && ' hidden'}><dt>그중 리콜을 말한 답</dt><dd><b class="warned">${warned}</b>개</dd></div></dl>
 </div>`;
 
@@ -228,7 +230,7 @@ export const sampleLabel = (text) => html`<button class="second" type="button" i
 <figure id="sample-label" hidden><img src="/label/sample.png" width="1200" height="800" loading="lazy" alt="직접 그린 견본 라벨. Serial No. 142AA0062238"><figcaption class="fine">직접 그린 견본이에요. 실제 제품 라벨이 아니에요.</figcaption></figure>`;
 
 /** 사진과 번호를 어떻게 다루는지. 비추는 칸 바로 아래에 늘 함께 둔다. */
-export const scanNote = html`<p class="fine"><b>사진은 이 기기 밖으로 나가지 않아요.</b> 처음 한 번은 읽는 프로그램 20MB쯤을 받아요. 한 장 읽는 데 2~14초 걸렸어요(컴퓨터에서 잰 값). 공개된 라벨 사진 10장 중 8장은 모두 맞게 읽었고 2장은 한 글자씩 틀렸어요. 읽은 번호를 사진과 견줘 보고 고르세요.</p>`;
+export const scanNote = html`<p class="fine"><b>사진은 이 기기 밖으로 나가지 않아요.</b> 처음 한 번은 읽는 프로그램 20MB쯤을 받아요. 한 장 읽는 데 2~18초 걸렸어요(컴퓨터에서 잰 값). 공개된 라벨 사진 10장 중 8장은 모두 맞게 읽었고 2장은 한 글자씩 틀렸어요. 읽은 번호를 사진과 견줘 보고 고르세요.</p>`;
 
 /** 그대로 보낼 글. 보내기와 복사 단추도 처음부터 제자리에 흐리게 있고, app.js가 되는 브라우저에서 켠다. */
 export const message = (id, text, { send = '보내기', copy = '문장 복사' } = {}) => html`<p class="message" id="${id}">${unbroken(text)}</p>

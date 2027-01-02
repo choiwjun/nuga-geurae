@@ -41,12 +41,13 @@ const bothWays = (pair) => html`<ul class="edge">${SAMPLE_NUMBERS.map((value) =>
 ${bad ? html`<p class="head">${action(pair)}</p>
 <p>공지에 적힌 문의처: ${contactLine(pair.contact)}</p>
 <p class="fine">문의할 때 쓸 말도 그대로 나와요.</p>
-<p class="message">${unbroken(callMessage(pair, value, result))}</p>` : html`<p class="head">${VERDICT[result]}.</p>
+<p class="message">${unbroken(callMessage(pair, value, result))}</p>
+<p>아직 사기 전이면, 교환이나 수리를 받은 내역부터 보여 달라고 파는 사람에게 말하세요. 그 말도 결과 화면에 있어요.</p>` : html`<p class="head">${VERDICT[result]}.</p>
 <p>내 물건으로 저장하면 새 리콜 공지가 나왔을 때 첫 화면에 표시해요. 파는 사람이면 이 결과를 사는 사람에게 보내요.</p>`}
 <p class="go"><a href="/m/${pair.id}?v=${value}#result-${pair.id}"><span class="sr">${value} </span>결과 화면 보기</a></p>
 </li>`;
 })}</ul>
-<p class="fine">두 번호는 견본이고 기준은 실제 리콜 공지예요. 스토케 요요3은 AA 뒤의 숫자가 0062239보다 작은 제품만 대상이에요. ${noticeLink(pair.notice)}</p>`;
+<p class="fine">두 번호는 견본이고 기준은 실제 리콜 공지예요. 스토케 요요3 6+는 AA 뒤의 숫자가 0062239보다 작은 제품만 대상이에요. ${noticeLink(pair.notice)}</p>`;
 
 export function home({ rows, now, before, said, reach, byKind, examples, week, missing, late, savedAt, receivedAt, today, base }) {
   const named = now.length + before.length;
@@ -57,9 +58,10 @@ export function home({ rows, now, before, said, reach, byKind, examples, week, m
 <div class="pitch">
 <p class="news" id="news" role="status" hidden></p>
 <h1>중고 유모차 리콜, <span class="line">둘이 반쪽씩 확인해요</span></h1>
+<p class="lead">${unsaid ? 'AI가 말하지 않은 리콜을 라벨 번호로 찾아요.' : '먼저 파는 사람이, 받는 날 내가 라벨을 읽어요.'}</p>
 </div>
 ${ticket({
-    ai: week && { ...(sample?.answers.length ? heard(sample, week) : { name: `리콜된 모델 ${rows.filter((r) => exact(r.pair)).length}개`, week, said: said.total, warned: said.warned }), swaps: true },
+    ai: week && { ...(sample?.answers.length ? heard(sample, week) : { name: `리콜된 모델 ${rows.filter((r) => exact(r.pair)).length}개`, week, weeks: sample?.weeks, said: said.total, warned: said.warned }), swaps: true },
     big: false,
     places: 3,
     up: { digits: '238', id: 'other-half', words: html`<div class="whose"><h2>파는 사람이 그래</h2><b class="stamp">견본</b></div><p>사기 전에 읽은 반쪽</p><p><a href="/ask" data-ask>부탁 링크 만들기</a></p>` },
@@ -67,7 +69,6 @@ ${ticket({
   })}
 <div class="aside">
 ${savedAt ? fallbackNote(savedAt) : !week && html`<p class="note">${SAYS.noneBut('리콜 대상 확인은 지금도 돼요.')}</p>`}
-<p class="lead">${unsaid ? 'AI가 말하지 않은 리콜을 라벨 번호로 찾아요.' : '먼저 파는 사람이, 받는 날 내가 라벨을 읽어요.'}</p>
 <p class="fine">확인한 물건은 ‘내 물건으로 저장’해 두세요. 새 리콜 공지가 나오거나 그 모델이 새 주 AI 답에 또 나오면 이 화면에 표시해요. 저장은 이 브라우저에만 남아요.</p>
 ${scanNote}
 <div class="handoff"><img src="/qr.svg" width="128" height="128" alt="이 화면 주소를 담은 QR 코드" loading="lazy"><p><b>라벨은 휴대폰으로 찍어요.</b><br>카메라로 비추면 이 화면이 휴대폰에서 열려요.</p></div>
